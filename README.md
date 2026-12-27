@@ -46,3 +46,5 @@ Em um terminal Bash com Docker, Node.js 22 e pnpm 10.4.1, execute na raiz após 
   pnpm test:integration
 )
 ```
+
+[Trello público](https://trello.com/b/KWYtyD6I)
