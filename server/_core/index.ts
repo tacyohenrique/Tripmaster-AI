@@ -3,9 +3,11 @@ import express from "express";
 import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { appRouter } from "../routers";
+import { appRouter, gerando } from "../routers";
 import { createContext } from "./context";
 import { markInterruptedSessions } from "../db";
+import { conferirAmbiente, lerPorta } from "./ambiente";
+import { ENV } from "./env";
 import { serveStatic } from "./static";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -27,14 +29,29 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
   throw new Error(`No available port found starting from ${startPort}`);
 }
 
-async function startServer() {
-  const interrompidos = await markInterruptedSessions().catch(error => {
-    console.error("[Banco] Não foi possível verificar os roteiros:", error);
-    return 0;
-  });
-  if (interrompidos > 0) {
-    console.log(`${interrompidos} roteiro(s) interrompido(s) na última parada`);
+const ESPERA_DO_BANCO_MS = 5_000;
+
+/** Se o banco ainda não respondeu, tenta de novo até conseguir. */
+async function encerrarInterrompidos() {
+  try {
+    const total = await markInterruptedSessions([...gerando]);
+    if (total > 0) {
+      console.log(`${total} roteiro(s) interrompido(s) na última parada`);
+    }
+  } catch (error) {
+    console.error("[Banco] Sem resposta ao verificar os roteiros:", error);
+    setTimeout(encerrarInterrompidos, ESPERA_DO_BANCO_MS).unref();
   }
+}
+
+async function startServer() {
+  const { erros, avisos } = conferirAmbiente(process.env);
+  avisos.forEach(aviso => console.warn(`[Configuração] ${aviso}`));
+  erros.forEach(erro => console.error(`[Configuração] ${erro}`));
+  // No desenvolvimento dá para abrir as telas sem banco
+  if (ENV.isProduction && erros.length > 0) process.exit(1);
+
+  await encerrarInterrompidos();
 
   const app = express();
   const server = createServer(app);
@@ -66,15 +83,25 @@ async function startServer() {
     serveStatic(app);
   }
 
-  const preferredPort = parseInt(process.env.PORT || "3000");
-  const port = await findAvailablePort(preferredPort);
-
-  if (port !== preferredPort) {
-    console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
+  const preferida = lerPorta(process.env.PORT) ?? 3000;
+  // Em produção, outra porta deixaria o endereço esperado fora do ar
+  const porta = ENV.isProduction
+    ? preferida
+    : await findAvailablePort(preferida);
+  if (porta !== preferida) {
+    console.log(`A porta ${preferida} está ocupada. Usando a ${porta}`);
   }
 
-  server.listen(port, () => {
-    console.log(`Server running on http://localhost:${port}/`);
+  server.once("error", (error: NodeJS.ErrnoException) => {
+    console.error(
+      error.code === "EADDRINUSE"
+        ? `[Servidor] A porta ${porta} já está em uso. Libere a porta ou mude PORT`
+        : `[Servidor] Não foi possível abrir a porta ${porta}: ${error.message}`
+    );
+    process.exit(1);
+  });
+  server.listen(porta, () => {
+    console.log(`Servidor em http://localhost:${porta}/`);
   });
 
   // Ao atualizar a versão, termina os pedidos em andamento antes de sair
@@ -87,4 +114,7 @@ async function startServer() {
   process.once("SIGINT", encerrar);
 }
 
-startServer().catch(console.error);
+startServer().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

@@ -179,6 +179,13 @@ describe("limites", () => {
   });
 });
 
+describe("servidor", () => {
+  it("a checagem consulta o banco", async () => {
+    const api = await navegador().api();
+    await expect(api.system.health()).resolves.toEqual({ ok: true });
+  });
+});
+
 describe("roteiros", () => {
   const pedido = { inputText: "Quero conhecer Recife em julho" };
 
@@ -235,6 +242,9 @@ describe("roteiros", () => {
   it("libera quem ficou preso quando o servidor parou", async () => {
     const api = await (await novaConta()).aba.api();
     const { sessionId } = await api.sessions.create(pedido);
+    const { userId } = (await getSessionById(sessionId))!;
+    // Quem está sendo atendido agora não pode ser interrompido
+    expect(await markInterruptedSessions([userId])).toBe(0);
     expect(await markInterruptedSessions()).toBe(1);
     expect((await getSessionById(sessionId))?.status).toBe("error");
     await expect(api.sessions.create(pedido)).resolves.toBeDefined();

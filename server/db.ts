@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, notInArray, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, sessions, Session } from "../drizzle/schema";
 
@@ -15,6 +15,21 @@ export async function getDb() {
     }
   }
   return _db;
+}
+
+/** Falha se o banco não responder em 3 segundos. */
+export async function conferirBanco() {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  let relogio: NodeJS.Timeout | undefined;
+  const prazo = new Promise<never>((_, recusar) => {
+    relogio = setTimeout(() => recusar(new Error("Tempo esgotado")), 3000);
+  });
+  try {
+    await Promise.race([db.execute(sql`select 1`), prazo]);
+  } finally {
+    clearTimeout(relogio);
+  }
 }
 
 /**
@@ -37,7 +52,8 @@ export async function getUserByEmailOrUsername(identifier: string) {
 
 export async function getUserById(id: number) {
   const db = await getDb();
-  if (!db) return undefined;
+  // Sem banco não dá para dizer que a sessão acabou
+  if (!db) throw new Error("Database not available");
 
   const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
   return user;
@@ -309,8 +325,11 @@ export async function updateSessionError(
 /**
  * Encerra roteiros que ficaram pela metade quando o servidor parou.
  * A geração roda na memória, então nada os retomaria.
+ * `gerando` são as pessoas com um roteiro sendo feito agora, por este servidor.
  */
-export async function markInterruptedSessions(): Promise<number> {
+export async function markInterruptedSessions(
+  gerando: number[] = []
+): Promise<number> {
   const db = await getDb();
   if (!db) return 0;
 
@@ -320,7 +339,12 @@ export async function markInterruptedSessions(): Promise<number> {
       status: "error",
       errorMessage: "A geração foi interrompida. Tente de novo.",
     })
-    .where(inArray(sessions.status, ["pending", "processing"]));
+    .where(
+      and(
+        inArray(sessions.status, ["pending", "processing"]),
+        gerando.length > 0 ? notInArray(sessions.userId, gerando) : undefined
+      )
+    );
   return result.affectedRows;
 }
 

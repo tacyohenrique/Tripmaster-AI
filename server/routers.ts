@@ -13,7 +13,7 @@ import { authRouter } from "./routers/authRouter";
 import { TRPCError } from "@trpc/server";
 
 /** Quem tem agentes trabalhando agora, mesmo que já tenha excluído o roteiro */
-const gerando = new Set<number>();
+export const gerando = new Set<number>();
 
 async function iniciarRoteiro(userId: number, inputText: string) {
   if (gerando.has(userId)) return null;
