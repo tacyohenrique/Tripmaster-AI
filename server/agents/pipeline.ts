@@ -1,5 +1,15 @@
 import type { Etapa } from "@shared/etapas";
+import { lerPedido } from "@shared/pedido";
 import { RespostaCortada, runAgent } from "./base";
+import {
+  destinosSchema,
+  economiaSchema,
+  experienciasSchema,
+  hospedagemSchema,
+  perfilSchema,
+  transporteSchema,
+} from "./formatos";
+import { calcularOrcamento, escreverCustos } from "./orcamento";
 import { montarRoteiro } from "./roteiro";
 import {
   updateSessionStatus,
@@ -7,8 +17,8 @@ import {
   updateSessionResult,
   updateSessionError,
 } from "../db";
-import { z } from "zod";
-import { PipelineContext, buildContextString } from "./utils";
+import { type PipelineContext, montarContexto } from "./utils";
+import { avisoViagemLonga } from "./viagemLonga";
 
 class RoteiroExcluido extends Error {}
 
@@ -20,71 +30,116 @@ async function avancar(sessionId: string, etapa: Etapa) {
 }
 
 /**
- * Execute the pipeline of 8 agents.
- * Independent agents are run in parallel to reduce processing time.
+ * Executa as oito etapas em sequência. Em paralelo, os planos gratuitos de IA
+ * recusam as chamadas por excesso de uso no mesmo minuto.
  */
 export async function executePipeline(
   sessionId: string,
   userInput: string
 ): Promise<void> {
   const context: PipelineContext = {};
-  
-  // Generic JSON schema to force structured outputs without redefining all fields
-  const jsonSchema = z.record(z.string(), z.any());
+  const guardar = async (dados: PipelineContext) => {
+    Object.assign(context, dados);
+    await updateSessionContext(sessionId, context);
+  };
 
   try {
-    // 1. Orchestrator
     await avancar(sessionId, "orchestrator");
-    context.orchestrator = await runAgent("orchestrator", userInput);
-    await updateSessionContext(sessionId, context);
+    const orchestrator = await runAgent("orchestrator", userInput);
+    await guardar({ orchestrator });
 
-    // 2. Profile
     await avancar(sessionId, "profile");
-    context.profile = await runAgent("profile", userInput, context.orchestrator, jsonSchema);
-    await updateSessionContext(sessionId, context);
+    const profile = await runAgent(
+      "profile",
+      userInput,
+      orchestrator,
+      perfilSchema
+    );
+    // O campo do formulário vale mais que a leitura da IA
+    const dias = Number(lerPedido(userInput).dias);
+    if (dias > 0) profile.days = dias;
+    await guardar({ profile });
 
-    // 3. Destinations
     await avancar(sessionId, "destinations");
-    const destContext = `User Profile:\n${JSON.stringify(context.profile)}`;
-    context.destinations = await runAgent("destinations", userInput, destContext, jsonSchema);
-    await updateSessionContext(sessionId, context);
+    const destinations = await runAgent(
+      "destinations",
+      userInput,
+      montarContexto({ Perfil: profile }),
+      destinosSchema
+    );
+    await guardar({ destinations });
 
-    // 4. Sequential Execution: Transport, Accommodation, Experiences
-    // These used to run in parallel, but causing massive Token Per Minute (TPM) spikes on free tier LLMs
-    // Running sequentially prevents the 429 Payload Too Large / Rate Limit errors
+    const base = { Perfil: profile, Destinos: destinations };
+    const formatoCurto = avisoViagemLonga(profile.days);
+
     await avancar(sessionId, "transport");
-    const parallelContext = `User Profile:\n${JSON.stringify(context.profile)}\n\nDestination Options:\n${JSON.stringify(context.destinations)}`;
-    
-    const transport = await runAgent("transport", userInput, parallelContext, jsonSchema);
-    context.transport = transport;
-    await updateSessionContext(sessionId, context);
+    const transport = await runAgent(
+      "transport",
+      userInput,
+      montarContexto(base),
+      transporteSchema
+    );
+    await guardar({ transport });
 
     await avancar(sessionId, "accommodation");
-    const accommodation = await runAgent("accommodation", userInput, parallelContext, jsonSchema);
-    context.accommodation = accommodation;
-    await updateSessionContext(sessionId, context);
+    const accommodation = await runAgent(
+      "accommodation",
+      userInput,
+      montarContexto(base),
+      hospedagemSchema
+    );
+    await guardar({ accommodation });
 
     await avancar(sessionId, "experiences");
-    const experiences = await runAgent("experiences", userInput, parallelContext, jsonSchema);
-    context.experiences = experiences;
-    await updateSessionContext(sessionId, context);
+    const experiences = await runAgent(
+      "experiences",
+      userInput,
+      montarContexto({ ...base, Tamanho: formatoCurto }),
+      experienciasSchema
+    );
+    await guardar({ experiences });
 
-    // 5. Financial
-    // Financial needs transport, accommodation and experiences costs
+    // A conta é do servidor. A IA só sugere onde economizar
     await avancar(sessionId, "financial");
-    const financialContext = `Budget: ${context.profile?.budget_brl}\nTransport Costs:\n${JSON.stringify(context.transport)}\nAccommodation Costs:\n${JSON.stringify(context.accommodation)}\nExperiences Costs:\n${JSON.stringify(context.experiences)}`;
-    context.financial = await runAgent("financial", userInput, financialContext, jsonSchema);
-    await updateSessionContext(sessionId, context);
+    const orcamento = calcularOrcamento(
+      profile.budget_brl,
+      transport,
+      accommodation,
+      experiences
+    );
+    const { savings } = await runAgent(
+      "financial",
+      userInput,
+      montarContexto({
+        "Orçamento calculado": orcamento,
+        Transporte: transport,
+        Hospedagem: accommodation,
+        "Dia a dia": experiences,
+      }),
+      economiaSchema
+    );
+    await guardar({ financial: { ...orcamento, economias: savings } });
 
-    // 6. Presentation
-    // Presentation needs everything to build the final markdown
     await avancar(sessionId, "presentation");
-    const finalContext = buildContextString(context);
-    context.presentation = await runAgent("presentation", userInput, finalContext);
-    await updateSessionContext(sessionId, context);
+    const presentation = await runAgent(
+      "presentation",
+      userInput,
+      montarContexto({
+        Resumo: orchestrator,
+        ...base,
+        Transporte: transport,
+        Hospedagem: accommodation,
+        "Dia a dia": experiences,
+        "Orçamento calculado": orcamento,
+        Tamanho: formatoCurto,
+      })
+    );
+    await guardar({ presentation });
 
-    // Finalize
-    await updateSessionResult(sessionId, montarRoteiro(context.presentation));
+    await updateSessionResult(
+      sessionId,
+      montarRoteiro(presentation, escreverCustos(orcamento, savings))
+    );
     await updateSessionStatus(sessionId, "completed");
   } catch (error) {
     if (error instanceof RoteiroExcluido) return;

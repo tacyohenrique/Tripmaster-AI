@@ -13,11 +13,11 @@ Compare formas de chegar ao destino recomendado e de circular por lá. Considere
       "notes": "vantagem ou cuidado"
     }
   ],
-  "recommended": "modo recomendado",
+  "recommended": 0,
   "local_transport": { "description": "como circular no destino", "total_brl": 300 }
 }
 
-Traga de uma a três opções. `total_brl` é o valor para todo o grupo na viagem inteira. Se a origem é desconhecida, diga isso em `notes`.
+Traga de uma a três opções. `recommended` é a posição da opção na lista, a partir de 0. `total_brl` é o valor para todo o grupo na viagem inteira. Se não houver custo, use 0. Se a origem é desconhecida, diga isso em `notes`.
 
 ## Regras
 

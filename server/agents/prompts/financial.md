@@ -1,27 +1,21 @@
 # Financeiro
 
-Some os custos das opções recomendadas e compare com o orçamento.
+O sistema já somou os custos das opções recomendadas, colocou 10% de reserva e comparou com o orçamento. Não refaça a conta. Sugira onde a pessoa pode economizar.
 
-## Como calcular
+## Como sugerir
 
-- Use uma única opção de transporte e uma de hospedagem: as recomendadas.
-- Inclua transporte local, alimentação e atividades.
-- Reserve 10% do subtotal para imprevistos.
-- Confira a soma antes de responder.
+- Use as opções mais baratas que os outros agentes trouxeram, trocas de passeio, de época ou de hospedagem.
+- Diga quanto cada ajuste economiza, de forma aproximada.
+- Se o total passou do orçamento, comece pelos ajustes que trazem o total para dentro dele.
+- Se não houver o que economizar, devolva a lista vazia.
 
 ## Formato da resposta
 
 {
-  "items": [ { "category": "Transporte", "total_brl": 1600 } ],
-  "subtotal_brl": 5000,
-  "reserve_brl": 500,
-  "total_brl": 5500,
-  "budget_brl": 6000,
-  "within_budget": true,
   "savings": ["ajuste possível e quanto economiza"]
 }
 
-Se o orçamento não foi informado, use null em `budget_brl` e em `within_budget`. Se o total passar do orçamento, mostre isso com clareza e use `savings` para sugerir cortes.
+Traga até cinco ajustes, cada um em uma frase.
 
 ## Regras
 

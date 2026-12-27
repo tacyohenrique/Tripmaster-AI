@@ -11,14 +11,13 @@ Sugira regiões e tipos de hospedagem para o destino recomendado, de acordo com 
       "area": "bairro ou região",
       "nightly_brl": 250,
       "nights": 4,
-      "total_brl": 1000,
       "reason": "por que serve para este grupo"
     }
   ],
   "recommended": 0
 }
 
-Traga de duas a três opções em faixas de preço diferentes. `recommended` é a posição da opção na lista, a partir de 0. Prefira indicar a região a citar um estabelecimento que você não tem certeza de que existe.
+Traga de duas a três opções em faixas de preço diferentes. `nightly_brl` é o valor de uma noite para todo o grupo. O sistema multiplica pelas noites. `recommended` é a posição da opção na lista, a partir de 0. Prefira indicar a região a citar um estabelecimento que você não tem certeza de que existe.
 
 ## Regras
 

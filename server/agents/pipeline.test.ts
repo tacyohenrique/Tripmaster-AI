@@ -1,7 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { ETAPAS } from "@shared/etapas";
+import { montarPedido } from "@shared/pedido";
 import * as db from "../db";
 import { RespostaCortada, runAgent } from "./base";
+import { exemplo } from "./exemplo";
 import { executePipeline } from "./pipeline";
 
 vi.mock("./base", async importOriginal => ({
@@ -21,16 +23,43 @@ beforeEach(() => {
   vi.mocked(db.updateSessionStatus).mockResolvedValue(true);
 });
 
-it("executa as etapas na ordem e salva o roteiro", async () => {
-  agente.mockImplementation(async (id: string) =>
-    id === "presentation" ? "# Recife" : { budget_brl: 3000 }
+const responder = async (id: string): Promise<unknown> =>
+  structuredClone(
+    { ...exemplo, orchestrator: "Resumo", presentation: "# Recife" }[id]
   );
+const contextoDe = (id: string) =>
+  agente.mock.calls.find(c => c[0] === id)?.[2] ?? "";
+
+it("executa as etapas na ordem e salva o roteiro", async () => {
+  agente.mockImplementation(responder);
   await executePipeline("s1", "Recife em julho");
   expect(agente.mock.calls.map(c => c[0])).toEqual(ETAPAS.map(e => e.id));
   const [, roteiro] = vi.mocked(db.updateSessionResult).mock.calls[0];
   expect(roteiro).toContain("# Recife");
   expect(roteiro).toContain("Os valores são estimativas.");
   expect(db.updateSessionStatus).toHaveBeenLastCalledWith("s1", "completed");
+});
+
+it("mostra a conta do servidor, com o total certo", async () => {
+  agente.mockImplementation(responder);
+  await executePipeline("s5", "Maragogi em julho");
+  const [, roteiro] = vi.mocked(db.updateSessionResult).mock.calls[0];
+  expect(roteiro).toContain("| **Total** | **R$ 2.585** |");
+  expect(roteiro).toContain("- Levar lanche no passeio");
+  expect(contextoDe("financial")).toContain('"total":2585');
+});
+
+it("pede o formato curto só na viagem longa", async () => {
+  agente.mockImplementation(responder);
+  await executePipeline("s6", "Maragogi em julho");
+  expect(contextoDe("experiences")).not.toContain("Viagem longa");
+
+  agente.mockClear();
+  const pedido = montarPedido({ origem: "", dias: "30", texto: "Conhecer o Nordeste" });
+  await executePipeline("s7", pedido);
+  for (const etapa of ["experiences", "presentation"]) {
+    expect(contextoDe(etapa)).toContain("Viagem longa: 30 dias");
+  }
 });
 
 it("não mostra o erro técnico para a pessoa", async () => {
@@ -51,7 +80,7 @@ it.each(["experiences", "presentation"])(
       if (id === etapa) {
         throw new Error("falhou", { cause: new RespostaCortada("cortada") });
       }
-      return { budget_brl: 3000 };
+      return responder(id);
     });
     await executePipeline("s4", "Recife em julho");
     const [, mensagem] = vi.mocked(db.updateSessionError).mock.calls[0];

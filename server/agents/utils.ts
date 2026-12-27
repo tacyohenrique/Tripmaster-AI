@@ -1,58 +1,30 @@
+import type {
+  Destinos,
+  Experiencias,
+  Hospedagem,
+  Perfil,
+  Transporte,
+} from "./formatos";
+import type { Orcamento } from "./orcamento";
+
 export interface PipelineContext {
   orchestrator?: string;
-  profile?: Record<string, unknown>;
-  destinations?: Record<string, unknown>;
-  transport?: Record<string, unknown>;
-  accommodation?: Record<string, unknown>;
-  financial?: Record<string, unknown>;
-  experiences?: Record<string, unknown>;
+  profile?: Perfil;
+  destinations?: Destinos;
+  transport?: Transporte;
+  accommodation?: Hospedagem;
+  experiences?: Experiencias;
+  financial?: Orcamento & { economias: string[] };
   presentation?: string;
 }
 
-/**
- * Build a context string from accumulated agent responses
- * This is passed to the next agent for context
- */
-export function buildContextString(context: PipelineContext): string {
-  const parts: string[] = [];
-
-  if (context.orchestrator) {
-    parts.push(`## Orchestrator Output\n${context.orchestrator}`);
-  }
-
-  if (context.profile) {
-    parts.push(`## User Profile\n${JSON.stringify(context.profile, null, 2)}`);
-  }
-
-  if (context.destinations) {
-    parts.push(
-      `## Destination Recommendations\n${JSON.stringify(context.destinations, null, 2)}`
-    );
-  }
-
-  if (context.transport) {
-    parts.push(
-      `## Transport Options\n${JSON.stringify(context.transport, null, 2)}`
-    );
-  }
-
-  if (context.accommodation) {
-    parts.push(
-      `## Accommodation Options\n${JSON.stringify(context.accommodation, null, 2)}`
-    );
-  }
-
-  if (context.financial) {
-    parts.push(
-      `## Financial Summary\n${JSON.stringify(context.financial, null, 2)}`
-    );
-  }
-
-  if (context.experiences) {
-    parts.push(
-      `## Experiences & Itinerary\n${JSON.stringify(context.experiences, null, 2)}`
-    );
-  }
-
-  return parts.join("\n\n");
+/** Junta em texto o que as etapas anteriores produziram, para a próxima ler. */
+export function montarContexto(partes: Record<string, unknown>): string {
+  return Object.entries(partes)
+    .filter(([, valor]) => valor !== undefined && valor !== "")
+    .map(([titulo, valor]) => {
+      const texto = typeof valor === "string" ? valor : JSON.stringify(valor);
+      return `## ${titulo}\n${texto}`;
+    })
+    .join("\n\n");
 }

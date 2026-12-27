@@ -4,7 +4,7 @@ Monte o dia a dia no destino recomendado.
 
 ## Como montar
 
-- Crie um item para cada dia da viagem.
+- Crie um item para cada dia da viagem. Se o contexto trouxer "Tamanho", siga os blocos que ele pede e escreva em `day` o intervalo, como "1 a 3".
 - Agrupe atividades próximas e deixe tempo livre.
 - Misture atrações gratuitas e pagas.
 - Respeite as restrições do perfil. O primeiro e o último dia precisam considerar o deslocamento.
@@ -23,11 +23,10 @@ Monte o dia a dia no destino recomendado.
     }
   ],
   "food": "pratos e tipos de lugar para conhecer",
-  "food_total_brl": 900,
-  "activities_total_brl": 700
+  "food_total_brl": 900
 }
 
-Os custos são para todo o grupo.
+Os custos são para todo o grupo. `cost_brl` soma só os passeios daquele dia ou bloco. A comida da viagem inteira vai em `food_total_brl`. O sistema faz as somas.
 
 ## Regras
 

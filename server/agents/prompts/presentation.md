@@ -12,13 +12,14 @@ Responda em Markdown, nesta ordem:
 4. `## Como chegar`: transporte recomendado e alternativas.
 5. `## Onde ficar`: opções de hospedagem.
 6. `## Dia a dia`: um `###` por dia, com manhã, tarde e noite.
-7. `## Quanto custa`: tabela com categoria e valor, reserva e total. Diga se cabe no orçamento.
-8. `## Antes de viajar`: de três a cinco itens para conferir ou reservar.
-9. `## O que foi suposto`: somente se houver suposições.
+7. `## Antes de viajar`: de três a cinco itens para conferir ou reservar.
+8. `## O que foi suposto`: somente se houver suposições.
 
-O sistema coloca no fim o aviso de que os valores são estimativas. Não repita esse aviso.
+O sistema coloca sozinho a parte "Quanto custa", com a tabela, e no fim o aviso de que os valores são estimativas. Não escreva nenhum dos dois.
 
-Use os números do agente financeiro sem recalcular. Se dois agentes discordarem, siga o financeiro para valores e o de experiências para o dia a dia.
+Se o contexto trouxer "Tamanho", siga o que ele pede: um `###` por bloco de dias, com uma frase para manhã, tarde e noite.
+
+Use os números do orçamento calculado sem refazer a conta. Se dois agentes discordarem, siga o orçamento para valores e o de experiências para o dia a dia.
 
 ## Regras
 
