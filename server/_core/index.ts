@@ -8,6 +8,7 @@ import { createContext } from "./context";
 import { markInterruptedSessions } from "../db";
 import { conferirAmbiente, lerPorta } from "./ambiente";
 import { ENV } from "./env";
+import { inesperado, motivo } from "./erros";
 import { serveStatic } from "./static";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -39,7 +40,7 @@ async function encerrarInterrompidos() {
       console.log(`${total} roteiro(s) interrompido(s) na última parada`);
     }
   } catch (error) {
-    console.error("[Banco] Sem resposta ao verificar os roteiros:", error);
+    console.error("[Banco] Roteiros não verificados:", motivo(error));
     setTimeout(encerrarInterrompidos, ESPERA_DO_BANCO_MS).unref();
   }
 }
@@ -73,6 +74,9 @@ async function startServer() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
+      onError: ({ error, path }) => {
+        if (inesperado(error)) console.error(`[${path}]`, motivo(error));
+      },
     })
   );
   // development mode uses Vite, production mode uses static files

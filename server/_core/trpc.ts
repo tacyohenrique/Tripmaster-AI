@@ -1,9 +1,14 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
+import { mensagemPublica } from "./erros";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
+  errorFormatter: ({ shape, error }) => ({
+    ...shape,
+    message: mensagemPublica(error),
+  }),
 });
 
 export const router = t.router;
