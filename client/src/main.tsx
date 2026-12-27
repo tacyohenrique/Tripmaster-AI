@@ -3,6 +3,7 @@ import { getQueryKey } from "@trpc/react-query";
 import { httpBatchLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
+import { foiRecusado } from "@/lib/erros";
 import { trpc } from "@/lib/trpc";
 import App from "./App";
 import "./index.css";
@@ -28,12 +29,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Repetir só ajuda quando a falha é da rede ou do servidor
-      retry: (falhas, error) =>
-        falhas < 2 &&
-        !(
-          error instanceof TRPCClientError &&
-          (error.data?.httpStatus ?? 500) < 500
-        ),
+      retry: (falhas, error) => falhas < 2 && !foiRecusado(error),
     },
   },
 });
