@@ -43,6 +43,13 @@
       "when": 1797916174289,
       "tag": "0005_versao_da_sessao",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1798349512211,
+      "tag": "0006_uso_diario",
+      "breakpoints": true
     }
   ]
 }

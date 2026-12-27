@@ -1,4 +1,4 @@
-import { index, int, mysqlEnum, mysqlTable, text, timestamp, varchar, json } from "drizzle-orm/mysql-core";
+import { index, int, mysqlEnum, mysqlTable, primaryKey, text, timestamp, varchar, json } from "drizzle-orm/mysql-core";
 import { relations } from "drizzle-orm";
 
 /**
@@ -54,6 +54,20 @@ export const sessions = mysqlTable("sessions", {
 
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = typeof sessions.$inferInsert;
+
+/**
+ * Quantos roteiros foram pedidos em cada dia. Fica separado dos roteiros
+ * para a conta não voltar atrás quando alguém exclui um deles.
+ */
+export const dailyUsage = mysqlTable("daily_usage", {
+  /** AAAA-MM-DD, no horário do Recife */
+  day: varchar("day", { length: 10 }).notNull(),
+  /** 0 soma os pedidos de todo mundo */
+  userId: int("userId").notNull(),
+  total: int("total").default(0).notNull(),
+}, table => [
+  primaryKey({ columns: [table.day, table.userId] }),
+]);
 
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
