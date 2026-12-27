@@ -11,6 +11,20 @@ const PASTA_PROMPTS = path.join(process.cwd(), "server", "agents", "prompts");
 /** A IA respondeu, mas o texto não serve. Vale pedir de novo com um aviso. */
 class RespostaInvalida extends Error {}
 
+/** A IA parou no meio, por tamanho ou por filtro. O texto não pode ser usado. */
+export class RespostaCortada extends RespostaInvalida {}
+
+/** Motivos de parada que deixam a resposta pela metade */
+const PARADAS_NO_MEIO = ["length", "max_tokens", "content_filter"];
+
+function avisoDaNovaTentativa(erro: unknown, comJSON: boolean) {
+  if (!(erro instanceof RespostaInvalida)) return "";
+  const formato = comJSON
+    ? "Responda com o JSON completo, com todos os campos pedidos, e mais curto."
+    : "Responda com o texto completo, até o fim, e mais curto.";
+  return `\n\nATENÇÃO: a resposta anterior veio incompleta ou fora do formato. ${formato}`;
+}
+
 function lerJSON<T>(texto: string, schema: z.ZodType<T>): T {
   const bloco = texto.match(/\{[\s\S]*\}/);
   if (!bloco) throw new RespostaInvalida("A resposta não tem JSON");
@@ -41,10 +55,7 @@ export async function runAgent<T = string>(
 
   let ultimoErro: unknown;
   for (let tentativa = 1; tentativa <= MAX_TENTATIVAS; tentativa++) {
-    const aviso =
-      ultimoErro instanceof RespostaInvalida
-        ? "\n\nATENÇÃO: a resposta anterior veio incompleta ou fora do formato. Responda com o JSON completo e mais curto."
-        : "";
+    const aviso = avisoDaNovaTentativa(ultimoErro, schema !== undefined);
     try {
       const resposta = await invokeLLM({
         messages: [
@@ -55,7 +66,12 @@ export async function runAgent<T = string>(
         providerOverride:
           tentativa > 1 && ENV.groqApiKeys.length > 0 ? "groq" : undefined,
       });
-      const texto = resposta.choices[0]?.message?.content?.trim();
+      const [escolha] = resposta.choices;
+      const parada = escolha?.finish_reason?.toLowerCase() ?? "";
+      if (PARADAS_NO_MEIO.includes(parada)) {
+        throw new RespostaCortada(`A resposta veio cortada (${parada})`);
+      }
+      const texto = escolha?.message?.content?.trim();
       if (!texto) throw new RespostaInvalida("A resposta veio vazia");
       return schema ? lerJSON(texto, schema) : (texto as T);
     } catch (error) {

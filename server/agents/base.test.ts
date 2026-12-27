@@ -2,12 +2,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { ENV } from "../_core/env";
 import { invokeLLM } from "../_core/llm";
-import { runAgent } from "./base";
+import { RespostaCortada, runAgent } from "./base";
 
 vi.mock("../_core/llm", () => ({ invokeLLM: vi.fn() }));
 
 const ia = vi.mocked(invokeLLM);
-const responde = (content: string) => ({ choices: [{ message: { content } }] });
+const responde = (content: string, finish_reason = "stop") => ({
+  choices: [{ message: { content }, finish_reason }],
+});
 const schema = z.record(z.string(), z.any());
 const chaves = ENV.groqApiKeys;
 
@@ -33,6 +35,25 @@ it("avisa a IA quando o JSON veio cortado", async () => {
   await runAgent("profile", "Recife", "", schema);
   expect(ia.mock.calls[0][0].messages[1].content).not.toContain("ATENÇÃO");
   expect(ia.mock.calls[1][0].messages[1].content).toContain("ATENÇÃO");
+});
+
+it("pede de novo quando a IA para no meio do texto", async () => {
+  ia.mockResolvedValueOnce(responde("# Recife\n\n| Categoria |", "length"));
+  ia.mockResolvedValueOnce(responde("# Recife completo"));
+  await expect(runAgent("presentation", "Recife")).resolves.toBe(
+    "# Recife completo"
+  );
+  const aviso = ia.mock.calls[1][0].messages[1].content;
+  expect(aviso).toContain("mais curto");
+  expect(aviso).not.toContain("JSON");
+});
+
+it("não aceita JSON válido de uma resposta cortada", async () => {
+  ia.mockResolvedValue(responde('{"days": 3}', "MAX_TOKENS"));
+  await expect(runAgent("profile", "Recife", "", schema)).rejects.toMatchObject(
+    { cause: expect.any(RespostaCortada) }
+  );
+  expect(ia).toHaveBeenCalledTimes(3);
 });
 
 it("continua no mesmo provedor quando não há chave da Groq", async () => {
