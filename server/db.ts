@@ -1,6 +1,13 @@
 import { and, desc, eq, gt, inArray, notInArray, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, sessions, Session } from "../drizzle/schema";
+import {
+  dailyUsage,
+  InsertUser,
+  users,
+  sessions,
+  Session,
+} from "../drizzle/schema";
+import type { Limites } from "./cota";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -150,18 +157,58 @@ export async function createSession(
   return sessionId;
 }
 
+/** Quem o limite do dia barrou: a própria pessoa ou a soma de todo mundo */
+export class LimiteDoDia extends Error {
+  constructor(readonly alcance: "pessoa" | "geral") {
+    super(`Limite do dia atingido: ${alcance}`);
+  }
+}
+
+/** Linha que soma os pedidos de todas as contas */
+const TODOS = 0;
+
+export async function getDailyUsage(userId: number, day: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const linhas = await db
+    .select()
+    .from(dailyUsage)
+    .where(
+      and(eq(dailyUsage.day, day), inArray(dailyUsage.userId, [TODOS, userId]))
+    );
+  const total = (id: number) => linhas.find(l => l.userId === id)?.total ?? 0;
+  return { pessoa: total(userId), geral: total(TODOS) };
+}
+
 /**
- * Cria o roteiro se a pessoa não tiver outro em andamento.
+ * Cria o roteiro se a pessoa não tiver outro em andamento e conta no dia.
  * O bloqueio na linha do usuário evita dois pedidos simultâneos.
+ * Lança LimiteDoDia, sem gravar nada, quando não há mais vaga.
  */
 export async function createSessionIfIdle(
   userId: number,
-  inputText: string
+  inputText: string,
+  day: string,
+  limites: Limites
 ): Promise<string | null> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
   return db.transaction(async tx => {
+    // Soma antes de conferir: a linha fica presa e ninguém passa junto
+    const contar = async (id: number, maximo: number) => {
+      await tx
+        .insert(dailyUsage)
+        .values({ day, userId: id, total: 1 })
+        .onDuplicateKeyUpdate({ set: { total: sql`${dailyUsage.total} + 1` } });
+      const [{ total }] = await tx
+        .select({ total: dailyUsage.total })
+        .from(dailyUsage)
+        .where(and(eq(dailyUsage.day, day), eq(dailyUsage.userId, id)));
+      return total <= maximo;
+    };
+
     await tx
       .select({ id: users.id })
       .from(users)
@@ -178,6 +225,11 @@ export async function createSessionIfIdle(
       )
       .limit(1);
     if (emAndamento) return null;
+
+    if (!(await contar(userId, limites.porPessoa))) {
+      throw new LimiteDoDia("pessoa");
+    }
+    if (!(await contar(TODOS, limites.geral))) throw new LimiteDoDia("geral");
 
     const id = crypto.randomUUID();
     await tx.insert(sessions).values({ id, userId, inputText });

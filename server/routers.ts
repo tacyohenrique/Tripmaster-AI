@@ -1,11 +1,14 @@
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
+import { calcularCota, hojeNoRecife, lerLimites } from "./cota";
 import {
   createSessionIfIdle,
   deleteSession,
+  getDailyUsage,
   getSessionById,
   getUserSessions,
+  LimiteDoDia,
 } from "./db";
 import { executePipeline } from "./agents/pipeline";
 import { calcularProgresso } from "@shared/etapas";
@@ -20,7 +23,21 @@ async function iniciarRoteiro(userId: number, inputText: string) {
   gerando.add(userId);
   let sessionId: string | null = null;
   try {
-    sessionId = await createSessionIfIdle(userId, inputText);
+    sessionId = await createSessionIfIdle(
+      userId,
+      inputText,
+      hojeNoRecife().dia,
+      lerLimites()
+    );
+  } catch (error) {
+    if (!(error instanceof LimiteDoDia)) throw error;
+    throw new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message:
+        error.alcance === "pessoa"
+          ? "Você já usou os roteiros de hoje. Amanhã libera de novo."
+          : "O TripMaster chegou ao limite de roteiros de hoje. Amanhã libera de novo.",
+    });
   } finally {
     if (!sessionId) gerando.delete(userId);
   }
@@ -95,6 +112,13 @@ export const appRouter = router({
       }),
 
     list: protectedProcedure.query(({ ctx }) => getUserSessions(ctx.user.id)),
+
+    /** Quantos roteiros ainda cabem hoje e quando a conta recomeça */
+    limite: protectedProcedure.query(async ({ ctx }) => {
+      const { dia, liberaEm } = hojeNoRecife();
+      const usados = await getDailyUsage(ctx.user.id, dia);
+      return { ...calcularCota(usados, lerLimites()), liberaEm };
+    }),
 
     delete: protectedProcedure
       .input(z.object({ sessionId: z.string() }))

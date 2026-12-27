@@ -61,6 +61,7 @@ beforeEach(async () => {
   envio.mockReset();
   const db = await getDb();
   await db!.execute(sql`delete from sessions`);
+  await db!.execute(sql`delete from daily_usage`);
   await db!.execute(sql`delete from users`);
 });
 
@@ -237,6 +238,44 @@ describe("roteiros", () => {
     });
     terminar();
     await expect(api.sessions.create(pedido)).resolves.toBeDefined();
+  });
+
+  it("conta os roteiros do dia, mesmo os excluídos", async () => {
+    vi.stubEnv("ROTEIROS_POR_DIA", "2");
+    const api = await (await novaConta()).aba.api();
+    for (const restam of [1, 0]) {
+      const { sessionId } = await api.sessions.create(pedido);
+      await api.sessions.delete({ sessionId });
+      // A vaga da IA só é devolvida no próximo ciclo
+      await new Promise(resolve => setImmediate(resolve));
+      expect(await api.sessions.limite()).toMatchObject({ porPessoa: 2, restam });
+    }
+    await expect(api.sessions.create(pedido)).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+    });
+    expect((await api.sessions.limite()).esgotado).toBe(false);
+    vi.unstubAllEnvs();
+  });
+
+  it("respeita o limite geral com pedidos simultâneos", async () => {
+    vi.stubEnv("ROTEIROS_POR_DIA_TOTAL", "3");
+    const contas = [];
+    for (let i = 0; i < 6; i++) contas.push(await (await novaConta()).aba.api());
+    const resultados = await Promise.allSettled(
+      contas.map(api => api.sessions.create(pedido))
+    );
+    expect(resultados.filter(r => r.status === "fulfilled")).toHaveLength(3);
+    for (const r of resultados) {
+      if (r.status === "rejected") expect(r.reason.code).toBe("TOO_MANY_REQUESTS");
+    }
+    // Quem foi barrado não perde a vaga pessoal
+    const sessoes = await Promise.all(contas.map(api => api.sessions.list()));
+    const barrada = contas[sessoes.findIndex(lista => lista.length === 0)];
+    expect(await barrada.sessions.limite()).toMatchObject({
+      restam: 0,
+      esgotado: true,
+    });
+    vi.unstubAllEnvs();
   });
 
   it("libera quem ficou preso quando o servidor parou", async () => {
