@@ -16,7 +16,7 @@ Responda em Markdown, nesta ordem:
 8. `## Antes de viajar`: de três a cinco itens para conferir ou reservar.
 9. `## O que foi suposto`: somente se houver suposições.
 
-Termine com a frase: "Os valores são estimativas. Confirme preços e disponibilidade antes de comprar."
+O sistema coloca no fim o aviso de que os valores são estimativas. Não repita esse aviso.
 
 Use os números do agente financeiro sem recalcular. Se dois agentes discordarem, siga o financeiro para valores e o de experiências para o dia a dia.
 

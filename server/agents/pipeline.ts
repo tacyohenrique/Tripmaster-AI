@@ -1,5 +1,6 @@
 import type { Etapa } from "@shared/etapas";
-import { runAgent } from "./base";
+import { RespostaCortada, runAgent } from "./base";
+import { montarRoteiro } from "./roteiro";
 import {
   updateSessionStatus,
   updateSessionContext,
@@ -83,15 +84,19 @@ export async function executePipeline(
     await updateSessionContext(sessionId, context);
 
     // Finalize
-    await updateSessionResult(sessionId, context.presentation || "");
+    await updateSessionResult(sessionId, montarRoteiro(context.presentation));
     await updateSessionStatus(sessionId, "completed");
   } catch (error) {
     if (error instanceof RoteiroExcluido) return;
     // O motivo técnico fica no log. A pessoa recebe uma mensagem que ela entende
     console.error(`[Roteiro ${sessionId}]`, error);
+    const cortado =
+      error instanceof Error && error.cause instanceof RespostaCortada;
     await updateSessionError(
       sessionId,
-      "Não foi possível gerar o roteiro agora. Tente de novo em alguns minutos."
+      cortado
+        ? "O roteiro ficou grande demais e não coube inteiro. Tente de novo com menos dias ou com um pedido mais curto."
+        : "Não foi possível gerar o roteiro agora. Tente de novo em alguns minutos."
     );
   }
 }

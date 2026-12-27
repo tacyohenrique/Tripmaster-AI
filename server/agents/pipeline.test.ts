@@ -1,10 +1,13 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { ETAPAS } from "@shared/etapas";
 import * as db from "../db";
-import { runAgent } from "./base";
+import { RespostaCortada, runAgent } from "./base";
 import { executePipeline } from "./pipeline";
 
-vi.mock("./base", () => ({ runAgent: vi.fn() }));
+vi.mock("./base", async importOriginal => ({
+  ...(await importOriginal<typeof import("./base")>()),
+  runAgent: vi.fn(),
+}));
 vi.mock("../db", () => ({
   updateSessionStatus: vi.fn(),
   updateSessionContext: vi.fn(),
@@ -24,7 +27,9 @@ it("executa as etapas na ordem e salva o roteiro", async () => {
   );
   await executePipeline("s1", "Recife em julho");
   expect(agente.mock.calls.map(c => c[0])).toEqual(ETAPAS.map(e => e.id));
-  expect(db.updateSessionResult).toHaveBeenCalledWith("s1", "# Recife");
+  const [, roteiro] = vi.mocked(db.updateSessionResult).mock.calls[0];
+  expect(roteiro).toContain("# Recife");
+  expect(roteiro).toContain("Os valores são estimativas.");
   expect(db.updateSessionStatus).toHaveBeenLastCalledWith("s1", "completed");
 });
 
@@ -37,6 +42,23 @@ it("não mostra o erro técnico para a pessoa", async () => {
   expect(mensagem).not.toContain("401");
   expect(db.updateSessionResult).not.toHaveBeenCalled();
 });
+
+it.each(["experiences", "presentation"])(
+  "explica quando a etapa %s não coube",
+  async etapa => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    agente.mockImplementation(async (id: string) => {
+      if (id === etapa) {
+        throw new Error("falhou", { cause: new RespostaCortada("cortada") });
+      }
+      return { budget_brl: 3000 };
+    });
+    await executePipeline("s4", "Recife em julho");
+    const [, mensagem] = vi.mocked(db.updateSessionError).mock.calls[0];
+    expect(mensagem).toContain("menos dias");
+    expect(db.updateSessionResult).not.toHaveBeenCalled();
+  }
+);
 
 it("para de chamar a IA quando o roteiro é excluído", async () => {
   agente.mockResolvedValue("ok");
