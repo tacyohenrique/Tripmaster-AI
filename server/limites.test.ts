@@ -23,6 +23,18 @@ it("zera a contagem quando a pessoa acerta", () => {
   expect(limite.atingido("ana")).toBe(false);
 });
 
+it("devolve só a contagem que não valeu", () => {
+  const limite = criarLimite(2, 1000);
+  limite.registrar("ana");
+  limite.registrar("ana");
+  limite.devolver("ana");
+  expect(limite.atingido("ana")).toBe(false);
+  limite.registrar("ana");
+  expect(limite.atingido("ana")).toBe(true);
+  limite.devolver("bia");
+  expect(limite.atingido("bia")).toBe(false);
+});
+
 it("confere e conta de uma vez", () => {
   const limite = criarLimite(2, 1000);
   expect(["ana", "ana", "ana"].map(limite.tentar)).toEqual([true, true, false]);

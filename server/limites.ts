@@ -26,6 +26,13 @@ export function criarLimite(maximo: number, janelaMs: number) {
       });
     },
     limpar: (chave: string) => void registros.delete(chave),
+    /** Desfaz uma contagem, quando o que ela contava não aconteceu */
+    devolver(chave: string) {
+      const registro = buscar(chave);
+      if (!registro) return;
+      if (registro.total > 1) registro.total--;
+      else registros.delete(chave);
+    },
     /** Confere e conta de uma vez, para pedidos simultâneos não passarem juntos */
     tentar(chave: string) {
       if (limite.atingido(chave)) return false;
@@ -40,11 +47,16 @@ const MINUTO = 60_000;
 export const tentativasDeLogin = criarLimite(5, 15 * MINUTO);
 export const pedidosDeRecuperacao = criarLimite(3, 60 * MINUTO);
 
+/** Uma turma inteira cabe em uma hora. Uma fila de contas falsas, não. */
+const CADASTROS_POR_HORA = 60;
+export const cadastrosPorEndereco = criarLimite(CADASTROS_POR_HORA, 60 * MINUTO);
+
 export function contarTentativaDeLogin(chave: string) {
   if (!tentativasDeLogin.tentar(chave)) {
     throw new TRPCError({
       code: "TOO_MANY_REQUESTS",
-      message: "Muitas tentativas falhas. Tente novamente em 15 minutos.",
+      message:
+        "Muitas tentativas com senha errada. Espere 15 minutos ou recupere a senha.",
     });
   }
 }
