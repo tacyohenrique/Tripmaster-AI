@@ -1,12 +1,12 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
-import nodemailer from "nodemailer";
 import { publicProcedure, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
 import { ENV } from "../_core/env";
 import { abrirSessao, encerrarSessao } from "../_core/session";
+import { lembrarAparelho, lerAparelho } from "../_core/aparelho";
 import {
+  cadastrosPorEndereco,
   contarTentativaDeLogin,
   pedidosDeRecuperacao,
   tentativasDeLogin,
@@ -15,9 +15,9 @@ import {
   getUserByEmailOrUsername,
   createUserLocal,
   updatePasswordByResetToken,
-  updateUserResetToken,
   getUserByResetToken,
 } from "../db";
+import { enviarLink, hashDoToken, lerConfiguracaoDeEmail } from "../recuperacao";
 
 const emailSchema = z.string().trim().toLowerCase().email("Email inválido");
 // O bcrypt ignora o que passa de 72 bytes
@@ -28,9 +28,8 @@ const senhaSchema = z
     senha => new TextEncoder().encode(senha).length <= 72,
     "A senha é longa demais"
   );
-/** O banco guarda só o hash: quem ler a tabela não consegue usar o link */
-const hashDoToken = (token: string) =>
-  createHash("sha256").update(token).digest("hex");
+/** Comparar com ela gasta o mesmo tempo que conferir uma senha de verdade */
+const SENHA_DE_NINGUEM = bcrypt.hashSync(crypto.randomUUID(), 10);
 
 export const authRouter = router({
   /** Quem está conectado, ou null */
@@ -64,6 +63,15 @@ export const authRouter = router({
         });
       }
 
+      const endereco = ctx.req.ip ?? "desconhecido";
+      if (!cadastrosPorEndereco.tentar(endereco)) {
+        throw new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message:
+            "Muitas contas criadas nesta rede. Tente de novo daqui a uma hora.",
+        });
+      }
+
       const passwordHash = await bcrypt.hash(input.password, 10);
 
       let id: number;
@@ -74,6 +82,7 @@ export const authRouter = router({
           password: passwordHash,
         });
       } catch (error) {
+        cadastrosPorEndereco.devolver(endereco);
         // Dois cadastros iguais ao mesmo tempo: o banco recusa o segundo
         const causa = error instanceof Error ? error.cause ?? error : error;
         if ((causa as { code?: string }).code !== "ER_DUP_ENTRY") throw error;
@@ -85,6 +94,7 @@ export const authRouter = router({
 
       if (ENV.cookieSecret) {
         abrirSessao(ctx.req, ctx.res, { id, sessionVersion: 1 });
+        lembrarAparelho(ctx.req, ctx.res, id);
       }
       return { id, email: input.email, username: input.username };
     }),
@@ -108,22 +118,22 @@ export const authRouter = router({
       }
       const user = await getUserByEmailOrUsername(input.identifier);
       // A mesma conta pode ser escrita de vários jeitos: e-mail, usuário, acento
-      const chave = user
-        ? `conta:${user.id}`
-        : `nome:${input.identifier.toLowerCase()}`;
+      const aparelho = user && lerAparelho(ctx.req, user.id);
+      // Quem erra de fora não bloqueia o aparelho onde a pessoa já entrou
+      const chave = aparelho
+        ? `aparelho:${aparelho}`
+        : user
+          ? `conta:${user.id}`
+          : `nome:${input.identifier.toLowerCase()}`;
       // Conta antes de conferir a senha, que é demorado
       contarTentativaDeLogin(chave);
 
-      if (!user || !user.password) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: "Credenciais inválidas",
-        });
-      }
+      const isValid = await bcrypt.compare(
+        input.password,
+        user?.password ?? SENHA_DE_NINGUEM
+      );
 
-      const isValid = await bcrypt.compare(input.password, user.password);
-
-      if (!isValid) {
+      if (!user?.password || !isValid) {
         throw new TRPCError({
           code: "UNAUTHORIZED",
           message: "Credenciais inválidas",
@@ -133,6 +143,7 @@ export const authRouter = router({
       tentativasDeLogin.limpar(chave);
 
       abrirSessao(ctx.req, ctx.res, user);
+      lembrarAparelho(ctx.req, ctx.res, user.id);
       return { id: user.id, email: user.email, username: user.username };
     }),
 
@@ -148,57 +159,20 @@ export const authRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      const { SMTP_USER, SMTP_PASS, APP_PUBLIC_URL } = process.env;
-      if (!SMTP_USER || !SMTP_PASS || !APP_PUBLIC_URL) {
+      const configuracao = lerConfiguracaoDeEmail();
+      if (!configuracao) {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Recuperação por e-mail indisponível.",
         });
       }
 
-      // Responde como sucesso para não revelar se o e-mail existe
-      if (pedidosDeRecuperacao.atingido(input.email)) return { success: true };
-      pedidosDeRecuperacao.registrar(input.email);
-
+      // A resposta é a mesma com ou sem conta, dentro ou fora do limite
       const user = await getUserByEmailOrUsername(input.email);
-      if (user?.email?.toLowerCase() !== input.email) {
-        // Return success even if not found to prevent user enumeration
-        return { success: true };
+      const email = user?.email?.toLowerCase();
+      if (user && email === input.email && pedidosDeRecuperacao.tentar(email)) {
+        void enviarLink({ ...user, email }, configuracao);
       }
-
-      const resetLink = new URL("/reset-password", APP_PUBLIC_URL);
-      const resetToken = crypto.randomUUID();
-      resetLink.searchParams.set("token", resetToken);
-      const expiry = new Date(Date.now() + 1000 * 60 * 60); // 1 hour
-
-      await updateUserResetToken(user.id, hashDoToken(resetToken), expiry);
-
-      const transporter = nodemailer.createTransport({
-        service: "gmail",
-        auth: {
-          user: SMTP_USER,
-          pass: SMTP_PASS,
-        },
-      });
-
-      try {
-        await transporter.sendMail({
-          from: SMTP_USER,
-          to: input.email,
-          subject: "TripMaster AI - Recuperação de Senha",
-          html: `<p>Você solicitou a recuperação de senha.</p>
-                 <p>Clique no link abaixo para redefinir sua senha:</p>
-                 <a href="${resetLink}">${resetLink}</a>
-                 <p>Este link é válido por 1 hora.</p>`,
-        });
-      } catch (error) {
-        console.error("Failed to send email:", error);
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Falha ao enviar email de recuperação.",
-        });
-      }
-
       return { success: true };
     }),
 
@@ -209,7 +183,7 @@ export const authRouter = router({
         newPassword: senhaSchema,
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const tokenHash = hashDoToken(input.token);
       const user = await getUserByResetToken(tokenHash);
       const tokenInvalido = new TRPCError({
@@ -228,6 +202,9 @@ export const authRouter = router({
         throw tokenInvalido;
       }
 
+      // Quem abriu o link provou que é dono da conta
+      tentativasDeLogin.limpar(`conta:${user.id}`);
+      if (ENV.cookieSecret) lembrarAparelho(ctx.req, ctx.res, user.id);
       return { success: true };
     }),
 });
