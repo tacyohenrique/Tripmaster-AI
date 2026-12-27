@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Redirect } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
+import { mensagemDeErro } from "@/lib/erros";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +23,7 @@ export default function Register() {
       login(data);
     },
     onError: (error) => {
-      toast.error(error.message || "Erro ao fazer cadastro");
+      toast.error(mensagemDeErro(error));
     },
   });
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
+import { mensagemDeErro } from "@/lib/erros";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +23,7 @@ export default function ResetPassword() {
       setLocation("/login");
     },
     onError: (error) => {
-      toast.error(error.message || "Erro ao redefinir senha");
+      toast.error(mensagemDeErro(error));
     },
   });
 

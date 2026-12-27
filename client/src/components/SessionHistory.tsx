@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { mensagemDeErro } from "@/lib/erros";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { lerPedido } from "@shared/pedido";
@@ -45,7 +46,7 @@ export function SessionHistory({
       onDeleted(sessionId);
       toast.success("Roteiro excluído");
     },
-    onError: error => toast.error(error.message),
+    onError: error => toast.error(mensagemDeErro(error)),
   });
 
   if (lista.isLoading) return <Spinner className="mx-auto my-6" />;

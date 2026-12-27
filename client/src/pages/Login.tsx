@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, Redirect } from "wouter";
+import { mensagemDeErro } from "@/lib/erros";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ export default function Login() {
       login(data);
     },
     onError: (error) => {
-      toast.error(error.message || "Erro ao fazer login");
+      toast.error(mensagemDeErro(error));
     },
   });
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { mensagemDeErro } from "@/lib/erros";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,10 +17,9 @@ export default function RecoverPassword() {
   const recoverMutation = trpc.auth.recoverPassword.useMutation({
     onSuccess: () => {
       setSubmitted(true);
-      toast.success("Se o email existir, um link de recuperação foi enviado.");
     },
     onError: (error) => {
-      toast.error(error.message || "Erro ao processar recuperação");
+      toast.error(mensagemDeErro(error));
     },
   });
 
@@ -33,7 +33,7 @@ export default function RecoverPassword() {
       {submitted ? (
         <CardContent className="text-center py-6">
           <p className="text-muted-foreground mb-4">
-            Se houver uma conta com esse e-mail, o link chega em alguns minutos. Confira também o spam.
+            Se houver uma conta com esse e-mail, o link chega em alguns minutos. Confira também o spam. Se não chegar, volte aqui e peça de novo.
           </p>
           <Link href="/login">
             <Button variant="outline" className="w-full">
