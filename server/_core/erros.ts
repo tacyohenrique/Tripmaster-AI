@@ -1,4 +1,5 @@
 import type { TRPCError } from "@trpc/server";
+import { ZodError } from "zod";
 
 const MENSAGEM_DE_FALHA =
   "O servidor não conseguiu responder agora. Tente de novo em instantes.";
@@ -18,5 +19,10 @@ export function motivo(error: unknown): string {
 export const inesperado = (error: TRPCError) =>
   error.code === "INTERNAL_SERVER_ERROR" && error.cause !== undefined;
 
-export const mensagemPublica = (error: TRPCError) =>
-  inesperado(error) ? MENSAGEM_DE_FALHA : error.message;
+export function mensagemPublica(error: TRPCError) {
+  // Campo inválido: sem isto, a tela mostraria a lista de erros em JSON
+  if (error.code === "BAD_REQUEST" && error.cause instanceof ZodError) {
+    return error.cause.issues[0]?.message ?? error.message;
+  }
+  return inesperado(error) ? MENSAGEM_DE_FALHA : error.message;
+}
