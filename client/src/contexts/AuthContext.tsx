@@ -9,6 +9,10 @@ interface AuthContextType {
   /** Ainda não se sabe se há uma sessão aberta */
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** O servidor não respondeu, então a pessoa pode ou não estar conectada */
+  semResposta: boolean;
+  conferindo: boolean;
+  conferirDeNovo: () => void;
   login: (user: User) => void;
   logout: () => void;
 }
@@ -17,7 +21,11 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const utils = trpc.useUtils();
-  const me = trpc.auth.me.useQuery(undefined, { staleTime: 5 * 60_000 });
+  const me = trpc.auth.me.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+    // Sem resposta, continua tentando para a página voltar sozinha
+    refetchInterval: ({ state }) => (state.error && !state.data ? 10_000 : false),
+  });
   const sair = trpc.auth.logout.useMutation({
     onSuccess: async () => {
       utils.auth.me.setData(undefined, null);
@@ -35,6 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isLoading: me.isLoading,
         isAuthenticated: user !== null,
+        // `null` é resposta: não há sessão. `undefined` é falta de resposta
+        semResposta: me.data === undefined && me.errorUpdateCount > 0,
+        conferindo: me.isFetching,
+        conferirDeNovo: () => void me.refetch(),
         login: novo => utils.auth.me.setData(undefined, novo),
         logout: () => sair.mutate(),
       }}

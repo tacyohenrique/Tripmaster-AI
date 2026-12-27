@@ -3,6 +3,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
 import { Redirect, Route, Switch } from "wouter";
+import { Aviso } from "@/components/Aviso";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -21,9 +23,27 @@ const Carregando = () => (
   </div>
 );
 
-function PrivateRoute({ component: Component }: { component: ComponentType }) {
-  const { isAuthenticated, isLoading } = useAuth();
+function SemServidor() {
+  const { conferindo, conferirDeNovo } = useAuth();
+  return (
+    <main className="mx-auto flex min-h-screen max-w-md items-center px-4">
+      <Aviso titulo="O servidor não respondeu">
+        <p>
+          Sua conta e seus roteiros continuam guardados. Esta página volta
+          sozinha quando o servidor responder.
+        </p>
+        <Button onClick={conferirDeNovo} aria-disabled={conferindo}>
+          {conferindo ? "Tentando..." : "Tentar de novo"}
+        </Button>
+      </Aviso>
+    </main>
+  );
+}
 
+function PrivateRoute({ component: Component }: { component: ComponentType }) {
+  const { isAuthenticated, isLoading, semResposta } = useAuth();
+
+  if (semResposta) return <SemServidor />;
   // Sem esta espera, recarregar a página levaria ao login
   if (isLoading) return <Carregando />;
   if (!isAuthenticated) return <Redirect to="/login" replace />;
