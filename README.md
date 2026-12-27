@@ -50,6 +50,13 @@ pnpm start
 
 A suíte padrão usa respostas simuladas de Gemini e Groq e testa os agentes sem banco. `pnpm test:integration` exige um MySQL descartável com as migrações aplicadas. `pnpm test:llm` é opcional, usa as chaves configuradas, faz chamadas reais ao provedor de IA e consome a cota dessa conta.
 
+### Alertas de dependências
+
+`pnpm audit --prod` está limpo. Na auditoria completa restam três alertas moderados, só em ferramentas de desenvolvimento e ainda sem versão corrigida por quem as publica:
+
+- `esbuild` antigo, trazido pelo `drizzle-kit`. A falha é no servidor de desenvolvimento do esbuild, que o `drizzle-kit` não liga.
+- `postcss-selector-parser` antigo, dois alertas, trazido pelo `@tailwindcss/typography`. Ele só lê o CSS do próprio projeto durante o build.
+
 ### Integração com MySQL descartável
 
 Em um terminal Bash com Docker, Node.js 22 e pnpm 10.4.1, execute na raiz após instalar as dependências. Use somente um banco local vazio. Se a porta 3306 estiver ocupada, libere outra porta e ajuste a URL antes de continuar.
