@@ -11,11 +11,8 @@ const PASTA_PROMPTS = path.join(process.cwd(), "server", "agents", "prompts");
 /** A IA respondeu, mas o texto não serve. Vale pedir de novo com um aviso. */
 class RespostaInvalida extends Error {}
 
-/** A IA parou no meio, por tamanho ou por filtro. O texto não pode ser usado. */
+/** A IA chegou ao tamanho máximo e parou no meio */
 export class RespostaCortada extends RespostaInvalida {}
-
-/** Motivos de parada que deixam a resposta pela metade */
-const PARADAS_NO_MEIO = ["length", "max_tokens", "content_filter"];
 
 function avisoDaNovaTentativa(erro: unknown, comJSON: boolean) {
   if (!(erro instanceof RespostaInvalida)) return "";
@@ -68,8 +65,11 @@ export async function runAgent<T = string>(
       });
       const [escolha] = resposta.choices;
       const parada = escolha?.finish_reason?.toLowerCase() ?? "";
-      if (PARADAS_NO_MEIO.includes(parada)) {
-        throw new RespostaCortada(`A resposta veio cortada (${parada})`);
+      if (parada === "length" || parada === "max_tokens") {
+        throw new RespostaCortada("A resposta passou do tamanho máximo");
+      }
+      if (parada === "content_filter") {
+        throw new RespostaInvalida("O filtro do provedor parou a resposta");
       }
       const texto = escolha?.message?.content?.trim();
       if (!texto) throw new RespostaInvalida("A resposta veio vazia");
