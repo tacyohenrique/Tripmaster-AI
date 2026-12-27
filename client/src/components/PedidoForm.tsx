@@ -6,7 +6,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { trpc } from "@/lib/trpc";
+import { mensagemDeErro } from "@/lib/erros";
+import { trpc, type RouterOutputs } from "@/lib/trpc";
 import {
   montarPedido,
   TEXTO_MAX,
@@ -19,6 +20,26 @@ interface PedidoFormProps {
   onCriado: (sessionId: string) => void;
 }
 
+function descreverCota(cota: RouterOutputs["sessions"]["limite"]) {
+  if (cota.restam > 0) {
+    return cota.restam === 1
+      ? "Resta 1 roteiro para hoje."
+      : `Restam ${cota.restam} roteiros para hoje.`;
+  }
+  const dia = cota.liberaEm.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+  });
+  const hora = cota.liberaEm.toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const motivo = cota.esgotado
+    ? "O TripMaster chegou ao limite de roteiros de hoje."
+    : "Você já usou seus roteiros de hoje.";
+  return `${motivo} Libera de novo em ${dia}, às ${hora}.`;
+}
+
 export function PedidoForm({ inicial, onCriado }: PedidoFormProps) {
   const [pedido, setPedido] = useState(inicial);
   const utils = trpc.useUtils();
@@ -27,14 +48,19 @@ export function PedidoForm({ inicial, onCriado }: PedidoFormProps) {
       void utils.sessions.list.invalidate();
       onCriado(sessionId);
     },
-    onError: error => toast.error(error.message),
+    onError: error => toast.error(mensagemDeErro(error)),
+    // Outra aba também gasta a cota do dia
+    onSettled: () => utils.sessions.limite.invalidate(),
   });
+  const { data: cota } = trpc.sessions.limite.useQuery();
+  const semVaga = cota?.restam === 0;
 
   const mudar = (campo: keyof Pedido, valor: string) =>
     setPedido(atual => ({ ...atual, [campo]: valor }));
 
   const enviar = (e: FormEvent) => {
     e.preventDefault();
+    if (semVaga) return;
     if (pedido.texto.trim().length < TEXTO_MIN) {
       toast.error(`Conte um pouco mais: pelo menos ${TEXTO_MIN} letras.`);
       return;
@@ -115,11 +141,19 @@ export function PedidoForm({ inicial, onCriado }: PedidoFormProps) {
           type="submit"
           size="lg"
           className="w-full"
-          disabled={criar.isPending}
+          disabled={criar.isPending || semVaga}
+          aria-describedby="cota"
         >
           {criar.isPending ? <Loader2 className="animate-spin" /> : <Send />}
           {criar.isPending ? "Enviando..." : "Gerar roteiro"}
         </Button>
+        <p
+          id="cota"
+          role="status"
+          className="text-center text-sm text-muted-foreground"
+        >
+          {cota && descreverCota(cota)}
+        </p>
       </form>
     </Card>
   );
