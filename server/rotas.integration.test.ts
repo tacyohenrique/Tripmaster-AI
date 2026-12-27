@@ -265,6 +265,8 @@ describe("recuperação de senha", () => {
     envio.mockReturnValue(new Promise(() => {}));
     const api = await navegador().api();
     await expect(api.auth.recoverPassword({ email })).resolves.toBeDefined();
+    // Sem esperar, este envio cairia na contagem do próximo teste
+    await vi.waitFor(() => expect(envio).toHaveBeenCalledTimes(1));
   });
 
   it("envio que falhou não gasta o limite, e o registro não mostra o endereço", async () => {
