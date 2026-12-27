@@ -12,7 +12,7 @@ Copie `.env.example` para `.env` e preencha `MYSQL_PASSWORD`, `JWT_SECRET` e a c
 docker compose up -d --build
 ```
 
-O Compose cria as tabelas antes de iniciar. Abra `http://localhost:3000`. Para publicar na internet, coloque um proxy com HTTPS na frente.
+O Compose cria as tabelas antes de iniciar. Abra `http://localhost:3000`. Para publicar na internet, coloque um proxy com HTTPS na frente. Em produção, o servidor não inicia sem `DATABASE_URL` e `JWT_SECRET`, nem com a porta ocupada, e o motivo aparece no registro.
 
 ## Executar no computador
 
@@ -30,12 +30,26 @@ Abra `http://localhost:3000` ou a porta exibida no terminal.
 
 Oito agentes trabalham em sequência. Cada um tem um prompt em `server/agents/prompts` e recebe o resultado dos anteriores. A ordem e os nomes ficam em `shared/etapas.ts`.
 
+O servidor confere a resposta de cada etapa com os formatos de `server/agents/formatos.ts` e pede de novo se ela vier errada ou cortada. A soma do orçamento também é dele, em `server/agents/orcamento.ts`. A IA só sugere onde economizar. Acima de 10 dias, o roteiro junta os dias em blocos.
+
 | Variável | Uso |
 |---|---|
 | `LLM_PROVIDER` | `gemini`, `groq` ou `auto`, que usa o Gemini |
 | `GROQ_API_KEY` | Também serve de reserva quando a primeira tentativa falha |
 | `GROQ_API_KEYS` | Várias chaves separadas por vírgula, alternadas no limite de uso |
 | `GEMINI_MODEL`, `GROQ_MODEL` | Trocam o modelo sem mexer no código |
+
+## Limites
+
+| Variável | Uso | Padrão |
+|---|---|---|
+| `ROTEIROS_POR_DIA` | Roteiros por conta em um dia | 5 |
+| `ROTEIROS_POR_DIA_TOTAL` | Roteiros de todas as contas em um dia | 100 |
+| `PROXIES_CONFIAVEIS` | Quantos proxies ficam na frente do servidor | 0 |
+
+O dia vira à meia-noite do Recife. Todo roteiro iniciado conta, mesmo que falhe ou seja excluído. O mesmo endereço cria até 60 contas por hora. Com um proxy na frente, preencha `PROXIES_CONFIAVEIS`, ou todos os visitantes vão parecer o mesmo endereço.
+
+Cinco senhas erradas travam a entrada por 15 minutos. O navegador onde a pessoa já entrou tem contagem própria, então quem erra de fora não trava a conta dela.
 
 Cada pessoa gera um roteiro por vez. Se o servidor reiniciar no meio, o roteiro aparece como falha e pode ser refeito com um clique.
 
