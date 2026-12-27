@@ -6,10 +6,11 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 const EXTENSOES = { br: ".br", gzip: ".gz" } as const;
 type Codificacao = keyof typeof EXTENSOES;
 
-/** A melhor compressão que o navegador aceita, ou null para o arquivo normal */
+/** A menor versão que o navegador aceita, ou null para o arquivo normal */
 function escolher(req: express.Request): Codificacao | null {
-  const aceita = req.acceptsEncodings("br", "gzip");
-  return aceita === "br" || aceita === "gzip" ? aceita : null;
+  // Uma por vez: o navegador lista gzip primeiro, mas o br é menor
+  if (req.acceptsEncodings("br")) return "br";
+  return req.acceptsEncodings("gzip") ? "gzip" : null;
 }
 
 /** Troca o pedido pela cópia comprimida no build, quando ela existe. */
