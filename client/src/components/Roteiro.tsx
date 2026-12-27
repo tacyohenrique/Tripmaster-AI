@@ -1,6 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
-  AlertCircle,
   Check,
   Copy,
   Download,
@@ -8,15 +7,19 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Aviso } from "@/components/Aviso";
 import { Markdown } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { foiRecusado, mensagemDeErro } from "@/lib/erros";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
+import { esperaDaConsulta } from "@shared/espera";
 import { ETAPAS } from "@shared/etapas";
 import { lerPedido, type Pedido } from "@shared/pedido";
 
@@ -31,11 +34,21 @@ const terminou = (status?: string) =>
 
 export function Roteiro({ sessionId, onNovo, onRefazer }: RoteiroProps) {
   const utils = trpc.useUtils();
+  const [abertoEm] = useState(Date.now);
   const consulta = trpc.sessions.get.useQuery(
     { sessionId },
     {
-      refetchInterval: ({ state }) =>
-        terminou(state.data?.status) || state.error ? false : 2000,
+      // A própria consulta repetida já é a nova tentativa
+      retry: false,
+      refetchInterval: ({ state }) => {
+        if (terminou(state.data?.status) || foiRecusado(state.error)) {
+          return false;
+        }
+        if (!state.error) return esperaDaConsulta();
+        return esperaDaConsulta(
+          state.errorUpdatedAt - (state.dataUpdatedAt || abertoEm)
+        );
+      },
     }
   );
   const roteiro = consulta.data;
@@ -45,20 +58,35 @@ export function Roteiro({ sessionId, onNovo, onRefazer }: RoteiroProps) {
     if (terminou(status)) void utils.sessions.list.invalidate();
   }, [status, utils]);
 
-  if (consulta.isLoading) {
+  // Sem internet, o navegador nem envia a consulta e ela fica parada
+  const semConexao = consulta.isError || consulta.isPaused;
+
+  if (!roteiro) {
+    if (foiRecusado(consulta.error)) {
+      return (
+        <Aviso titulo="Não foi possível abrir o roteiro">
+          <p>{mensagemDeErro(consulta.error)}</p>
+          <Button onClick={onNovo}>Criar outro roteiro</Button>
+        </Aviso>
+      );
+    }
+    if (consulta.errorUpdateCount > 0 || consulta.isPaused) {
+      return (
+        <Aviso titulo="O servidor não respondeu">
+          <p>O roteiro abre sozinho quando a conexão voltar.</p>
+          <Button
+            onClick={() => consulta.refetch()}
+            aria-disabled={consulta.isFetching}
+          >
+            {consulta.isFetching ? "Tentando..." : "Tentar agora"}
+          </Button>
+        </Aviso>
+      );
+    }
     return (
       <Card className="p-8 items-center">
         <Spinner className="size-6" />
       </Card>
-    );
-  }
-
-  if (!roteiro) {
-    return (
-      <Aviso titulo="Não foi possível abrir o roteiro">
-        <p>{consulta.error?.message}</p>
-        <Button onClick={onNovo}>Criar outro roteiro</Button>
-      </Aviso>
     );
   }
 
@@ -75,7 +103,11 @@ export function Roteiro({ sessionId, onNovo, onRefazer }: RoteiroProps) {
 
   if (status !== "completed" || !roteiro.result) {
     return (
-      <Andamento etapa={roteiro.currentAgent} progresso={roteiro.progress} />
+      <Andamento
+        etapa={roteiro.currentAgent}
+        progresso={roteiro.progress}
+        semConexao={semConexao}
+      />
     );
   }
 
@@ -124,28 +156,14 @@ function baixar(texto: string, data: Date) {
   URL.revokeObjectURL(url);
 }
 
-function Aviso({
-  titulo,
-  children,
-}: {
-  titulo: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card className="items-center gap-4 p-8 text-center" role="alert">
-      <AlertCircle className="size-10 text-destructive" aria-hidden />
-      <h1 className="text-xl font-semibold">{titulo}</h1>
-      {children}
-    </Card>
-  );
-}
-
 function Andamento({
   etapa,
   progresso,
+  semConexao,
 }: {
   etapa: string | null;
   progresso: number;
+  semConexao: boolean;
 }) {
   const atual = Math.max(
     ETAPAS.findIndex(e => e.id === etapa),
@@ -160,6 +178,17 @@ function Andamento({
           Você pode sair desta página. O roteiro continua sendo feito e aparece
           no histórico.
         </p>
+      </div>
+      <div role="status">
+        {semConexao && (
+          <p className="flex items-start gap-3 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
+            <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              A conexão com o servidor caiu. O roteiro segue sendo feito e esta
+              tela volta a atualizar sozinha.
+            </span>
+          </p>
+        )}
       </div>
       <Progress value={progresso} aria-label="Progresso do roteiro" />
       <p className="sr-only" role="status">
