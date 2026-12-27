@@ -57,6 +57,8 @@ async function startServer() {
   const app = express();
   const server = createServer(app);
   app.disable("x-powered-by");
+  // Sem proxy na frente, qualquer um poderia inventar o próprio endereço
+  app.set("trust proxy", ENV.proxiesConfiaveis);
   app.use((_req, res, next) => {
     res.set({
       "X-Content-Type-Options": "nosniff",

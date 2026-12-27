@@ -1,5 +1,7 @@
 export const ENV = {
   cookieSecret: process.env.JWT_SECRET ?? "",
+  /** Quantos proxies existem na frente, como o Nginx ou o Traefik */
+  proxiesConfiaveis: Number.parseInt(process.env.PROXIES_CONFIAVEIS || "0", 10) || 0,
   isProduction: process.env.NODE_ENV === "production",
   llmProvider: process.env.LLM_PROVIDER || "gemini",
   groqApiKeys: (process.env.GROQ_API_KEYS || process.env.GROQ_API_KEY || "").split(",").map(k => k.trim()).filter(Boolean),
