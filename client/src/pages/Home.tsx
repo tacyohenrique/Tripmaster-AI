@@ -39,7 +39,7 @@ export default function Home() {
                   </span>
                 </h1>
                 <p className="text-lg md:text-xl text-muted-foreground max-w-lg">
-                  Descreva sua viagem em linguagem natural e deixe nossos 8 agentes inteligentes criarem um plano completo, personalizado e dentro do seu orçamento.
+                  Descreva sua viagem e receba um roteiro personalizado. Os valores são estimativas e o roteiro mostra se a viagem cabe no seu orçamento.
                 </p>
               </div>
 

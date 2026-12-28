@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -38,10 +38,29 @@ export function SessionHistory({
   onDeleted,
 }: SessionHistoryProps) {
   const [excluindo, setExcluindo] = useState<Item | null>(null);
-  const lista = trpc.sessions.list.useQuery();
+  const [pronto, setPronto] = useState<string | null>(null);
+  const emAndamento = useRef(new Set<string>());
+  const lista = trpc.sessions.list.useQuery(undefined, {
+    refetchInterval: ({ state }) =>
+      state.data?.some(item => item.status === "pending" || item.status === "processing") ? 2000 : false,
+  });
+  useEffect(() => {
+    if (!lista.data) return;
+    const finished = lista.data.find(item =>
+      item.status === "completed" && emAndamento.current.has(item.sessionId)
+    );
+    emAndamento.current = new Set(lista.data
+      .filter(item => item.status === "pending" || item.status === "processing")
+      .map(item => item.sessionId));
+    if (finished && finished.sessionId !== currentSessionId) {
+      setPronto(finished.sessionId);
+      if (!currentSessionId) document.title = "Roteiro pronto · TripMaster AI";
+    }
+  }, [lista.data, currentSessionId]);
   const excluir = trpc.sessions.delete.useMutation({
     onSuccess: (_data, { sessionId }) => {
       void lista.refetch();
+      if (pronto === sessionId) setPronto(null);
       onDeleted(sessionId);
       toast.success("Roteiro excluído");
     },
@@ -71,6 +90,14 @@ export function SessionHistory({
 
   return (
     <>
+      <div role="status" aria-live="polite">
+        {pronto && pronto !== currentSessionId && (
+          <a className="text-sm font-medium text-primary underline" href={`/planner/${pronto}`}
+            onClick={event => { event.preventDefault(); setPronto(null); onSelectSession(pronto); }}>
+            Seu roteiro está pronto. Abrir roteiro
+          </a>
+        )}
+      </div>
       <ul className="max-h-96 space-y-2 overflow-y-auto p-1 -m-1">
         {lista.data.map(item => {
           const { texto } = lerPedido(item.inputText);

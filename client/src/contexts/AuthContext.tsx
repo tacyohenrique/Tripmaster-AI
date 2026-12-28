@@ -1,4 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { getQueryKey } from "@trpc/react-query";
 import { createContext, useContext, type ReactNode } from "react";
+import { salvarRascunho } from "@/lib/rascunho";
 import { toast } from "sonner";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 
@@ -17,12 +20,14 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const me = trpc.auth.me.useQuery(undefined, { staleTime: 5 * 60_000 });
   const sair = trpc.auth.logout.useMutation({
     onSuccess: async () => {
+      if (me.data) salvarRascunho(me.data.id);
       utils.auth.me.setData(undefined, null);
       // O próximo a entrar neste navegador não pode ver o histórico anterior
-      await utils.sessions.invalidate(undefined, { refetchType: "none" });
+      queryClient.removeQueries({ queryKey: getQueryKey(trpc.sessions) });
       toast.success("Você saiu da conta");
     },
     onError: () => toast.error("Não foi possível sair. Tente de novo."),
@@ -35,7 +40,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isLoading: me.isLoading,
         isAuthenticated: user !== null,
-        login: novo => utils.auth.me.setData(undefined, novo),
+        login: novo => {
+          queryClient.removeQueries({ queryKey: getQueryKey(trpc.sessions) });
+          utils.auth.me.setData(undefined, novo);
+        },
         logout: () => sair.mutate(),
       }}
     >

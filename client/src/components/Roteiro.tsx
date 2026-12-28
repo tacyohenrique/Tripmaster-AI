@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   AlertCircle,
   Check,
@@ -8,6 +8,7 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Markdown } from "@/components/Markdown";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { textoRoteiro } from "@/lib/textoRoteiro";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { ETAPAS } from "@shared/etapas";
@@ -40,6 +42,15 @@ export function Roteiro({ sessionId, onNovo, onRefazer }: RoteiroProps) {
   );
   const roteiro = consulta.data;
   const status = roteiro?.status;
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (status !== "completed" || !roteiro?.result) return;
+    const heading = card.current?.querySelector("h1");
+    if (!heading) return;
+    document.title = `${heading.textContent} · TripMaster AI`;
+    heading.tabIndex = -1;
+    heading.focus();
+  }, [status, roteiro?.result]);
 
   useEffect(() => {
     if (terminou(status)) void utils.sessions.list.invalidate();
@@ -79,34 +90,50 @@ export function Roteiro({ sessionId, onNovo, onRefazer }: RoteiroProps) {
     );
   }
 
-  const texto = roteiro.result;
-  const copiar = () =>
-    navigator.clipboard.writeText(texto).then(
-      () => toast.success("Roteiro copiado"),
-      () => toast.error("O navegador não permitiu copiar")
-    );
+  const texto = () => card.current ? textoRoteiro(card.current) : "";
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto());
+      toast.success("Roteiro copiado");
+    } catch {
+      toast.error("O navegador não permitiu copiar");
+    }
+  };
+  const compartilhar = async () => {
+    try {
+      await navigator.share({ title: "TripMaster AI", text: texto() });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        toast.error("Não foi possível compartilhar. Tente copiar o texto.");
+      }
+    }
+  };
+  const acoes = (
+    <div className="flex flex-wrap gap-2 print:hidden">
+      <Button variant="outline" onClick={copiar}><Copy /> Copiar texto</Button>
+      <Button variant="outline" onClick={() => baixar(texto(), roteiro.createdAt)}>
+        <Download /> Baixar texto
+      </Button>
+      {typeof navigator.share === "function" && (
+        <Button variant="outline" onClick={compartilhar}><Share2 /> Compartilhar</Button>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
-      <Card className="p-5 sm:p-8 print:border-0 print:p-0 print:shadow-none">
-        <Markdown>{texto}</Markdown>
+      <p role="status" className="sr-only">Seu roteiro está pronto.</p>
+      {acoes}
+      <Card ref={card} className="p-5 sm:p-8 print:border-0 print:p-0 print:shadow-none">
+        <Markdown>{roteiro.result}</Markdown>
       </Card>
+      {acoes}
       <div className="grid gap-3 sm:grid-cols-2 print:hidden">
         <Button size="lg" onClick={onNovo}>
           <Plus /> Criar outro roteiro
         </Button>
         <Button size="lg" variant="outline" onClick={() => window.print()}>
           <Printer /> Imprimir ou salvar em PDF
-        </Button>
-        <Button size="lg" variant="outline" onClick={copiar}>
-          <Copy /> Copiar texto
-        </Button>
-        <Button
-          size="lg"
-          variant="outline"
-          onClick={() => baixar(texto, roteiro.createdAt)}
-        >
-          <Download /> Baixar texto
         </Button>
       </div>
     </div>

@@ -19,15 +19,8 @@ import {
   getUserByResetToken,
 } from "../db";
 
-const emailSchema = z.string().trim().toLowerCase().email("Email inválido");
-// O bcrypt ignora o que passa de 72 bytes
-const senhaSchema = z
-  .string()
-  .min(8, "A senha precisa ter pelo menos 8 caracteres")
-  .refine(
-    senha => new TextEncoder().encode(senha).length <= 72,
-    "A senha é longa demais"
-  );
+import { cadastroSchema, emailSchema, senhaSchema } from "@shared/conta";
+
 /** O banco guarda só o hash: quem ler a tabela não consegue usar o link */
 const hashDoToken = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -37,22 +30,7 @@ export const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
 
   register: publicProcedure
-    .input(
-      z.object({
-        email: emailSchema,
-        // Sem @, para ninguém se cadastrar com o e-mail de outra pessoa
-        username: z
-          .string()
-          .trim()
-          .min(3, "Nome de usuário muito curto")
-          .max(30, "Nome de usuário muito longo")
-          .regex(
-            /^[\p{L}\p{N}._-]+$/u,
-            "Use letras, números, ponto, hífen ou sublinhado no nome de usuário"
-          ),
-        password: senhaSchema,
-      })
-    )
+    .input(cadastroSchema)
     .mutation(async ({ input, ctx }) => {
       const existingUser = await getUserByEmailOrUsername(input.email);
       const existingUserByName = await getUserByEmailOrUsername(input.username);
