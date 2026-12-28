@@ -18,6 +18,8 @@ Transforme o pedido em dados estruturados. Use o resumo do orquestrador como apo
 
 `days` e `budget_brl` são números, sem "R$" nem separador de milhar. Se o orçamento não foi informado, use null em `budget_brl` e registre isso em `assumptions`.
 
+Apenas registre preferências de hospedagem declaradas no pedido. Se faltarem informações, deixe o tipo, a região e a categoria em aberto para a etapa de hospedagem.
+
 ## Regras
 
 - Escreva em português do Brasil.

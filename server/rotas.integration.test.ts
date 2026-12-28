@@ -15,10 +15,10 @@ import { appRouter } from "./routers";
 
 if (
   !process.env.DATABASE_URL?.match(
-    /^mysql:\/\/[^@]+@(localhost|127\.0\.0\.1)(:\d+)?\/app_test(\?|$)/
+    /^postgresql:\/\/[^@]+@(localhost|127\.0\.0\.1)(:\d+)?\/app_test(\?|$)/
   )
 ) {
-  throw new Error("Use um MySQL local descartável com o banco app_test");
+  throw new Error("Use um PostgreSQL local descartável com o banco app_test");
 }
 
 const envio = vi.hoisted(() => vi.fn());
@@ -86,6 +86,14 @@ describe("acesso", () => {
     });
   });
 
+  it("recusa nomes equivalentes por maiúsculas e acentos", async () => {
+    const { nome } = await novaConta();
+    const api = await navegador().api();
+    await expect(api.auth.register({
+      email: "outra@example.com", username: nome.replace("pessoa", "PESSOÁ"), password: senha,
+    })).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
   it("não aceita um e-mail como nome de usuário", async () => {
     const api = await navegador().api();
     await expect(
@@ -141,7 +149,7 @@ describe("limites", () => {
     const api = await navegador().api();
     const errar = (identifier: string) =>
       api.auth.login({ identifier, password: "errada" });
-    // O MySQL trata acento e maiúscula como iguais ao procurar a conta
+    // A collation do PostgreSQL trata acento e maiúscula como iguais ao procurar a conta
     for (const nomeUsado of [nome, email, nome.toUpperCase()]) {
       await expect(errar(nomeUsado)).rejects.toMatchObject({
         code: "UNAUTHORIZED",

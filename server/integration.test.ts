@@ -1,23 +1,25 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import {
   createSession,
+  createUserLocal,
   getSessionById,
   updateSessionStatus,
   updateSessionContext,
   updateSessionResult,
 } from "./db";
 
-if (!process.env.DATABASE_URL?.match(/^mysql:\/\/[^@]+@(localhost|127\.0\.0\.1)(:\d+)?\/app_test(\?|$)/)) {
-  throw new Error("Use um MySQL local descartável com o banco app_test");
+if (!process.env.DATABASE_URL?.match(/^postgresql:\/\/[^@]+@(localhost|127\.0\.0\.1)(:\d+)?\/app_test(\?|$)/)) {
+  throw new Error("Use um PostgreSQL local descartável com o banco app_test");
 }
 
 describe("Integration Tests", () => {
   let testSessionId: string;
+  let userId: number;
 
   beforeAll(async () => {
-    // Create a test session
+    userId = await createUserLocal({ username: crypto.randomUUID() });
     testSessionId = await createSession(
-      1,
+      userId,
       "Quero viajar com minha família para o Nordeste em julho"
     );
   });
@@ -27,7 +29,7 @@ describe("Integration Tests", () => {
     expect(session).toBeDefined();
     expect(session?.id).toBe(testSessionId);
     expect(session?.status).toBe("pending");
-    expect(session?.userId).toBe(1);
+    expect(session?.userId).toBe(userId);
   });
 
   it("should update session status to processing", async () => {

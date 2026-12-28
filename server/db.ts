@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/mysql2";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { databaseConfig } from "./databaseConfig";
 import { InsertUser, users, sessions, Session } from "../drizzle/schema";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -8,9 +9,9 @@ let _db: ReturnType<typeof drizzle> | null = null;
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      _db = drizzle({ connection: databaseConfig(process.env.DATABASE_URL) });
     } catch (error) {
-      console.warn("[Database] Failed to connect:", error);
+      console.warn("[Database] Failed to connect:", error instanceof Error ? error.name : "erro");
       _db = null;
     }
   }
@@ -49,14 +50,13 @@ export async function createUserLocal(user: InsertUser) {
     throw new Error("Database not available");
   }
 
-  const result = await db.insert(users).values({
+  const [created] = await db.insert(users).values({
     ...user,
     lastSignedIn: new Date(),
     createdAt: new Date(),
     updatedAt: new Date(),
-  });
-  
-  return result[0].insertId;
+  }).returning({ id: users.id });
+  return created.id;
 }
 
 export async function updateUserResetToken(userId: number, token: string | null, expiry: Date | null) {
@@ -92,7 +92,7 @@ export async function updatePasswordByResetToken(
     throw new Error("Database not available");
   }
 
-  const [result] = await db
+  const result = await db
     .update(users)
     .set({
       password: passwordHash,
@@ -104,7 +104,7 @@ export async function updatePasswordByResetToken(
     .where(
       and(eq(users.resetToken, tokenHash), gt(users.resetTokenExpiry, new Date()))
     );
-  return result.affectedRows > 0;
+  return (result.rowCount ?? 0) > 0;
 }
 
 /**
@@ -235,11 +235,11 @@ export async function updateSessionStatus(
     updateData.completedAt = new Date();
   }
 
-  const [result] = await db
+  const result = await db
     .update(sessions)
     .set(updateData)
     .where(eq(sessions.id, sessionId));
-  return result.affectedRows > 0;
+  return (result.rowCount ?? 0) > 0;
 }
 
 /**
@@ -314,14 +314,14 @@ export async function markInterruptedSessions(): Promise<number> {
   const db = await getDb();
   if (!db) return 0;
 
-  const [result] = await db
+  const result = await db
     .update(sessions)
     .set({
       status: "error",
       errorMessage: "A geração foi interrompida. Tente de novo.",
     })
     .where(inArray(sessions.status, ["pending", "processing"]));
-  return result.affectedRows;
+  return result.rowCount ?? 0;
 }
 
 /**

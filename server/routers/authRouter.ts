@@ -76,7 +76,7 @@ export const authRouter = router({
       } catch (error) {
         // Dois cadastros iguais ao mesmo tempo: o banco recusa o segundo
         const causa = error instanceof Error ? error.cause ?? error : error;
-        if ((causa as { code?: string }).code !== "ER_DUP_ENTRY") throw error;
+        if ((causa as { code?: string }).code !== "23505") throw error;
         throw new TRPCError({
           code: "CONFLICT",
           message: "Email ou nome de usuário já em uso",

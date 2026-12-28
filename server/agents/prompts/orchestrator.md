@@ -11,6 +11,8 @@ Você abre o planejamento de uma viagem. Leia o pedido e resuma, em no máximo 1
 
 Não escolha destinos nem monte o roteiro nesta etapa.
 
+Apenas registre preferências de hospedagem declaradas no pedido. Se faltarem informações, deixe o tipo, a região e a categoria em aberto para a etapa de hospedagem.
+
 ## Regras
 
 - Escreva em português do Brasil.
