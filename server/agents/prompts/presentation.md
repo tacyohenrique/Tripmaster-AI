@@ -14,11 +14,11 @@ Responda em Markdown, nesta ordem:
 6. `## Dia a dia`: um `###` por dia, com manhã, tarde e noite.
 7. `## Quanto custa`: tabela com categoria e valor, reserva e total. Diga se cabe no orçamento.
 8. `## Antes de viajar`: de três a cinco itens para conferir ou reservar.
-9. `## O que foi suposto`: somente se houver suposições.
+9. `## O que foi suposto`: apenas suposições sobre datas, grupo e orçamento. Omita a seção se não houver nenhuma dessas suposições.
 
 Termine com a frase: "Os valores são estimativas. Confirme preços e disponibilidade antes de comprar."
 
-Em todo o roteiro, inclusive nas suposições, mantenha a mesma hospedagem selecionada. Não sugira alternativas nem mude o bairro.
+A única fonte para tipo, região e preço de hospedagem é Selected Accommodation. Ignore qualquer hipótese anterior sobre hospedagem. Não descreva opções descartadas, mudanças de categoria ou ajustes entre hospedagens.
 
 Use os números do agente financeiro sem recalcular. Se dois agentes discordarem, siga o financeiro para valores e o de experiências para o dia a dia.
 
