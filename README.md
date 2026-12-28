@@ -1,5 +1,7 @@
 # TripMaster AI
 
+**Português** · [English](README.en.md)
+
 Planejador de viagens desenvolvido por TH7 para a disciplina de Residência em Software e IA. A versão original foi publicada no repositório de Higor. Esta edição parte daquela versão, no commit `c3d2b7e`.
 
 O sistema recebe uma descrição da viagem e organiza o trabalho em etapas de perfil, destino, transporte, hospedagem, experiências, orçamento e apresentação. A interface permite acompanhar o andamento e consultar roteiros anteriores. Estimativas de custo e disponibilidade dependem dos dados usados durante a geração.
@@ -71,3 +73,5 @@ Em um terminal Bash com Docker, Node.js 22 e pnpm 10.4.1, execute na raiz após 
 ```
 
 O parâmetro `allowPublicKeyRetrieval=true` aceita a chave do MySQL sem TLS. Use-o só no próprio computador ou na rede interna do Compose. Para um banco em outro servidor, conecte com TLS.
+
+[Trello público](https://trello.com/b/KWYtyD6I)
