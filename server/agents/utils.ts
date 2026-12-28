@@ -38,7 +38,7 @@ export function buildContextString(context: PipelineContext): string {
 
   if (context.accommodation) {
     parts.push(
-      `## Accommodation Options\n${JSON.stringify(context.accommodation, null, 2)}`
+      `## Selected Accommodation\n${JSON.stringify(context.accommodation, null, 2)}`
     );
   }
 
@@ -55,22 +55,4 @@ export function buildContextString(context: PipelineContext): string {
   }
 
   return parts.join("\n\n");
-}
-
-/**
- * Calculate progress percentage based on current agent
- */
-export function calculateProgress(currentAgent: string | null): number {
-  if (!currentAgent) return 0;
-  
-  if (currentAgent === "orchestrator") return 10;
-  if (currentAgent === "profile") return 25;
-  if (currentAgent === "destinations") return 40;
-  if (currentAgent === "transport") return 50;
-  if (currentAgent === "accommodation") return 60;
-  if (currentAgent === "experiences") return 70;
-  if (currentAgent === "financial") return 85;
-  if (currentAgent === "presentation") return 95;
-  
-  return 100;
 }

@@ -6,17 +6,40 @@ TH7 developed this travel planner for the Software and AI Residency course. Higo
 
 A trip description drives a sequence of stages covering traveler profile, destination, transport, accommodation, experiences, budget and presentation. Users can track progress and revisit past itineraries. Costs and availability depend on the data used during generation.
 
+## Run with Docker
+
+Copy `.env.example` to `.env` and set `MYSQL_PASSWORD`, `JWT_SECRET` and the API key for your chosen provider.
+
+```sh
+docker compose up -d --build
+```
+
+Compose applies the migrations before startup. Open http://localhost:3000. For public deployments, use an HTTPS reverse proxy.
+
 ## Run locally
 
 Use Node.js 22, pnpm 10.4.1 and MySQL. Copy `.env.example` to `.env`, set `DATABASE_URL` and generate a unique `JWT_SECRET`. Choose a provider in `LLM_PROVIDER` and set either `GEMINI_API_KEY` or `GROQ_API_KEY`. For password recovery by email, configure `APP_PUBLIC_URL`, `SMTP_USER` and `SMTP_PASS`.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm exec drizzle-kit migrate
+pnpm build && pnpm db:migrate
 pnpm dev
 ```
 
 Open `http://localhost:3000` or the port shown in the terminal.
+
+## How itinerary generation works
+
+Eight agents run in sequence. Their prompts are in `server/agents/prompts` and the stage order is defined in `shared/etapas.ts`.
+
+| Variable | Purpose |
+|---|---|
+| `LLM_PROVIDER` | `gemini`, `groq` or `auto` (Gemini first) |
+| `GROQ_API_KEY` | Also serves as a fallback on retries |
+| `GROQ_API_KEYS` | Comma-separated Groq keys for rotation when rate limits apply |
+| `GEMINI_MODEL`, `GROQ_MODEL` | Override the default models |
+
+Each user can generate one itinerary at a time. If the server restarts during generation, the itinerary is marked as failed and can be retried.
 
 ## Verification
 
@@ -43,10 +66,12 @@ After installing dependencies, run this from the repository root in Bash with Do
     sleep 2
   done
   docker exec "$id" mysqladmin ping -h 127.0.0.1 --silent
-  export DATABASE_URL=mysql://runner:local_test@127.0.0.1:3306/app_test
+  export DATABASE_URL=mysql://runner:local_test@127.0.0.1:3306/app_test?allowPublicKeyRetrieval=true
   pnpm exec drizzle-kit migrate
   pnpm test:integration
 )
 ```
+
+Use `allowPublicKeyRetrieval=true` only for local testing or the internal Compose network. Use TLS for remote databases.
 
 [Public Trello board](https://trello.com/b/KWYtyD6I)
