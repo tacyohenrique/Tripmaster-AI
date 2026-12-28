@@ -1,17 +1,16 @@
 services:
-  mysql:
-    image: mysql:8.4
+  postgres:
+    image: postgres:18
     restart: unless-stopped
     environment:
-      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
-      MYSQL_DATABASE: tripmaster
-      MYSQL_USER: tripmaster
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Configure MYSQL_PASSWORD no .env}
+      POSTGRES_DB: tripmaster
+      POSTGRES_USER: tripmaster
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no .env}
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       # Pela rede: o socket responde antes de o banco aceitar conexões
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tripmaster", "-d", "tripmaster"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -22,10 +21,10 @@ services:
     build: .
     command: ["node", "dist/migrate.js"]
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: mysql://tripmaster:${MYSQL_PASSWORD:?Configure MYSQL_PASSWORD no .env}@mysql:3306/tripmaster?allowPublicKeyRetrieval=true
+      DATABASE_URL: postgresql://tripmaster:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no .env}@postgres:5432/tripmaster
 
   app:
     build: .
@@ -36,7 +35,7 @@ services:
     ports:
       - "127.0.0.1:${PORT:-3000}:3000"
     environment:
-      DATABASE_URL: mysql://tripmaster:${MYSQL_PASSWORD:?Configure MYSQL_PASSWORD no .env}@mysql:3306/tripmaster?allowPublicKeyRetrieval=true
+      DATABASE_URL: postgresql://tripmaster:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no .env}@postgres:5432/tripmaster
       JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET no .env}
       LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -49,4 +48,4 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
 
 volumes:
-  mysql_data:
+  postgres_data:

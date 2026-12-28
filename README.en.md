@@ -8,7 +8,7 @@ A trip description drives a sequence of stages covering traveler profile, destin
 
 ## Run with Docker
 
-Copy `.env.example` to `.env` and set `MYSQL_PASSWORD`, `JWT_SECRET` and the API key for your chosen provider.
+Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`, `JWT_SECRET` and the API key for your chosen provider.
 
 ```sh
 docker compose up -d --build
@@ -18,7 +18,7 @@ Compose applies the migrations before startup. Open http://localhost:3000. For p
 
 ## Run locally
 
-Use Node.js 22, pnpm 10.4.1 and MySQL. Copy `.env.example` to `.env`, set `DATABASE_URL` and generate a unique `JWT_SECRET`. Choose a provider in `LLM_PROVIDER` and set either `GEMINI_API_KEY` or `GROQ_API_KEY`. For password recovery by email, configure `APP_PUBLIC_URL`, `SMTP_USER` and `SMTP_PASS`.
+Use Node.js 22, pnpm 10.4.1 and PostgreSQL. Copy `.env.example` to `.env`, set `DATABASE_URL` and generate a unique `JWT_SECRET`. Choose a provider in `LLM_PROVIDER` and set either `GEMINI_API_KEY` or `GROQ_API_KEY`. For password recovery by email, configure `APP_PUBLIC_URL`, `SMTP_USER` and `SMTP_PASS`.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -50,28 +50,28 @@ pnpm build
 pnpm start
 ```
 
-The default suite uses simulated Gemini and Groq responses and tests authentication without a database. `pnpm test:integration` requires a disposable MySQL database with migrations applied. Optional `pnpm test:llm` sends real requests using your configured credentials and consumes provider quota.
+The default suite uses simulated Gemini and Groq responses and tests authentication without a database. `pnpm test:integration` requires a disposable PostgreSQL database with migrations applied. Optional `pnpm test:llm` sends real requests using your configured credentials and consumes provider quota.
 
-### Disposable MySQL integration test
+### Disposable PostgreSQL integration test
 
-After installing dependencies, run this from the repository root in Bash with Docker, Node.js 22 and pnpm 10.4.1. Use an empty local database only. If port 3306 is busy, choose a different host port and adjust the URL.
+After installing dependencies, run this from the repository root in Bash with Docker, Node.js 22 and pnpm 10.4.1. Use an empty local database only. If port 5432 is busy, choose a different host port and adjust the URL.
 
 ```bash
 (
   set -e
-  id=$(docker run -d --rm -p 127.0.0.1:3306:3306 -e MYSQL_RANDOM_ROOT_PASSWORD=yes -e MYSQL_DATABASE=app_test -e MYSQL_USER=runner -e MYSQL_PASSWORD=local_test mysql:8.4)
+  id=$(docker run -d --rm -p 127.0.0.1:5432:5432 -e POSTGRES_DB=app_test -e POSTGRES_USER=runner -e POSTGRES_PASSWORD=local_test postgres:18)
   trap 'docker stop "$id"' EXIT
   for i in {1..60}; do
-    if docker exec "$id" mysqladmin ping -h 127.0.0.1 --silent; then break; fi
+    if docker exec "$id" pg_isready -h 127.0.0.1 -U runner -d app_test; then break; fi
     sleep 2
   done
-  docker exec "$id" mysqladmin ping -h 127.0.0.1 --silent
-  export DATABASE_URL=mysql://runner:local_test@127.0.0.1:3306/app_test?allowPublicKeyRetrieval=true
-  pnpm exec drizzle-kit migrate
+  docker exec "$id" pg_isready -h 127.0.0.1 -U runner -d app_test
+  export DATABASE_URL=postgresql://runner:local_test@127.0.0.1:5432/app_test
+  pnpm db:migrate
   pnpm test:integration
 )
 ```
 
-Use `allowPublicKeyRetrieval=true` only for local testing or the internal Compose network. Use TLS for remote databases.
+For Neon, set `DATABASE_URL` to the TLS connection URL in the local environment. The Compose database is for local use. Start with an empty PostgreSQL database. The new baseline replaces the previous MySQL migrations and preserves case- and accent-insensitive login via ICU. Never run the integration suite against production.
 
 [Public Trello board](https://trello.com/b/KWYtyD6I)
