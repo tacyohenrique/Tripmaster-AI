@@ -9,6 +9,15 @@ import {
 import { z } from "zod";
 import { PipelineContext, buildContextString } from "./utils";
 
+const accommodationSchema = z.object({
+  options: z.array(z.object({
+    type: z.string().min(1),
+    area: z.string().min(1),
+    total_brl: z.number().nonnegative(),
+  }).passthrough()).min(1),
+  recommended: z.number().int().nonnegative(),
+}).refine(value => value.recommended < value.options.length);
+
 class RoteiroExcluido extends Error {}
 
 /** Registra a etapa. Se a pessoa excluiu o roteiro, para antes de gastar mais IA. */
@@ -59,7 +68,8 @@ export async function executePipeline(
     await updateSessionContext(sessionId, context);
 
     await avancar(sessionId, "accommodation");
-    const accommodation = await runAgent("accommodation", userInput, parallelContext, jsonSchema);
+    const accommodation = await runAgent("accommodation", userInput, parallelContext, accommodationSchema);
+    const selectedStay = accommodation.options[accommodation.recommended];
     context.accommodation = accommodation;
     await updateSessionContext(sessionId, context);
 
@@ -71,14 +81,14 @@ export async function executePipeline(
     // 5. Financial
     // Financial needs transport, accommodation and experiences costs
     await avancar(sessionId, "financial");
-    const financialContext = `Budget: ${context.profile?.budget_brl}\nTransport Costs:\n${JSON.stringify(context.transport)}\nAccommodation Costs:\n${JSON.stringify(context.accommodation)}\nExperiences Costs:\n${JSON.stringify(context.experiences)}`;
+    const financialContext = `Budget: ${context.profile?.budget_brl}\nTransport Costs:\n${JSON.stringify(context.transport)}\nSelected Accommodation:\n${JSON.stringify(selectedStay)}\nExperiences Costs:\n${JSON.stringify(context.experiences)}`;
     context.financial = await runAgent("financial", userInput, financialContext, jsonSchema);
     await updateSessionContext(sessionId, context);
 
     // 6. Presentation
     // Presentation needs everything to build the final markdown
     await avancar(sessionId, "presentation");
-    const finalContext = buildContextString(context);
+    const finalContext = buildContextString({ ...context, accommodation: selectedStay });
     context.presentation = await runAgent("presentation", userInput, finalContext);
     await updateSessionContext(sessionId, context);
 

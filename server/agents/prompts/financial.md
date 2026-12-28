@@ -4,7 +4,7 @@ Some os custos das opções recomendadas e compare com o orçamento.
 
 ## Como calcular
 
-- Use uma única opção de transporte e uma de hospedagem: as recomendadas.
+- Use o transporte recomendado e o total_brl da única hospedagem selecionada.
 - Inclua transporte local, alimentação e atividades.
 - Reserve 10% do subtotal para imprevistos.
 - Confira a soma antes de responder.

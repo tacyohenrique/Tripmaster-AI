@@ -38,7 +38,7 @@ export function buildContextString(context: PipelineContext): string {
 
   if (context.accommodation) {
     parts.push(
-      `## Accommodation Options\n${JSON.stringify(context.accommodation, null, 2)}`
+      `## Selected Accommodation\n${JSON.stringify(context.accommodation, null, 2)}`
     );
   }
 

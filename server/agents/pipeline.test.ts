@@ -19,13 +19,36 @@ beforeEach(() => {
 });
 
 it("executa as etapas na ordem e salva o roteiro", async () => {
-  agente.mockImplementation(async (id: string) =>
-    id === "presentation" ? "# Recife" : { budget_brl: 3000 }
-  );
+  agente.mockImplementation(async (id: string) => {
+    if (id === "accommodation") return {
+      options: [{ type: "pousada", area: "Boa Viagem", total_brl: 400 }],
+      recommended: 0,
+    };
+    return id === "presentation" ? "# Recife" : { budget_brl: 3000 };
+  });
   await executePipeline("s1", "Recife em julho");
   expect(agente.mock.calls.map(c => c[0])).toEqual(ETAPAS.map(e => e.id));
   expect(db.updateSessionResult).toHaveBeenCalledWith("s1", "# Recife");
   expect(db.updateSessionStatus).toHaveBeenLastCalledWith("s1", "completed");
+});
+
+it("usa a mesma hospedagem no orçamento e na apresentação", async () => {
+  agente.mockImplementation(async (id: string) => {
+    if (id === "accommodation") return {
+      options: [
+        { type: "hotel", area: "Tambaú", total_brl: 600 },
+        { type: "pousada", area: "Manaíra", total_brl: 400 },
+      ],
+      recommended: 1,
+    };
+    return {};
+  });
+  await executePipeline("s1", "João Pessoa em março");
+  for (const id of ["financial", "presentation"]) {
+    const context = agente.mock.calls.find(call => call[0] === id)?.[2];
+    expect(context).toContain("Manaíra");
+    expect(context).not.toContain("Tambaú");
+  }
 });
 
 it("não mostra o erro técnico para a pessoa", async () => {
