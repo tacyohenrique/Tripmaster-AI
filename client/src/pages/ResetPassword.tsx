@@ -81,9 +81,9 @@ export default function ResetPassword() {
           </div>
         </CardContent>
         <CardFooter className="pt-4">
-          <Button 
-            type="submit" 
-            className="w-full" 
+          <Button
+            type="submit"
+            className="w-full"
             disabled={resetMutation.isPending || diferentes}
           >
             {resetMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

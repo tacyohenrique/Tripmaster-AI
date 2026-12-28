@@ -58,9 +58,9 @@ export default function RecoverPassword() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4 pt-4">
-            <Button 
-              type="submit" 
-              className="w-full" 
+            <Button
+              type="submit"
+              className="w-full"
               disabled={recoverMutation.isPending}
             >
               {recoverMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

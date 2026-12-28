@@ -76,9 +76,9 @@ export default function Register() {
           </div>
         </CardContent>
         <CardFooter className="flex flex-col space-y-4 pt-4">
-          <Button 
-            type="submit" 
-            className="w-full" 
+          <Button
+            type="submit"
+            className="w-full"
             disabled={registerMutation.isPending}
           >
             {registerMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
