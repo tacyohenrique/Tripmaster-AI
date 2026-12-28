@@ -8,17 +8,20 @@ import { SessionHistory } from "@/components/SessionHistory";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
-import { PEDIDO_VAZIO } from "@shared/pedido";
+import { lerRascunho, salvarRascunho } from "@/lib/rascunho";
+import type { Pedido } from "@shared/pedido";
 
 export default function Planner() {
   const { logout, user } = useAuth();
   const { id } = useParams<{ id?: string }>();
   const [, navigate] = useLocation();
-  const [rascunho, setRascunho] = useState(PEDIDO_VAZIO);
+  const userId = user!.id;
+  const [rascunho, setRascunho] = useState(() => lerRascunho(userId));
 
   const abrir = (sessionId: string) => navigate(`/planner/${sessionId}`);
-  const novo = (pedido = PEDIDO_VAZIO) => {
-    setRascunho(pedido);
+  const novo = (pedido?: Pedido) => {
+    if (pedido) salvarRascunho(userId, pedido);
+    setRascunho(pedido ?? lerRascunho(userId));
     navigate("/planner");
   };
 
@@ -44,7 +47,18 @@ export default function Planner() {
               onRefazer={novo}
             />
           ) : (
-            <PedidoForm inicial={rascunho} onCriado={abrir} />
+            <PedidoForm
+              inicial={rascunho}
+              onChange={pedido => {
+                salvarRascunho(userId, pedido);
+                setRascunho(pedido);
+              }}
+              onCriado={sessionId => {
+                salvarRascunho(userId);
+                setRascunho(lerRascunho(userId));
+                abrir(sessionId);
+              }}
+            />
           )}
         </main>
 

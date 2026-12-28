@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { type FormEvent } from "react";
 import { Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,10 +17,10 @@ import {
 interface PedidoFormProps {
   inicial: Pedido;
   onCriado: (sessionId: string) => void;
+  onChange: (pedido: Pedido) => void;
 }
 
-export function PedidoForm({ inicial, onCriado }: PedidoFormProps) {
-  const [pedido, setPedido] = useState(inicial);
+export function PedidoForm({ inicial: pedido, onCriado, onChange }: PedidoFormProps) {
   const utils = trpc.useUtils();
   const criar = trpc.sessions.create.useMutation({
     onSuccess: ({ sessionId }) => {
@@ -31,7 +31,7 @@ export function PedidoForm({ inicial, onCriado }: PedidoFormProps) {
   });
 
   const mudar = (campo: keyof Pedido, valor: string) =>
-    setPedido(atual => ({ ...atual, [campo]: valor }));
+    onChange({ ...pedido, [campo]: valor });
 
   const enviar = (e: FormEvent) => {
     e.preventDefault();

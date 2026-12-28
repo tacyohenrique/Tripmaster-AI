@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Link, Redirect } from "wouter";
+import { Link, Redirect, useSearch } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { retornoSeguro } from "@/lib/rascunho";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ export default function Login() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const { login, isAuthenticated } = useAuth();
+  const next = retornoSeguro(new URLSearchParams(useSearch()).get("next"));
 
   const loginMutation = trpc.auth.login.useMutation({
     onSuccess: (data) => {
@@ -30,7 +32,7 @@ export default function Login() {
     loginMutation.mutate({ identifier, password });
   };
 
-  if (isAuthenticated) return <Redirect to="/planner" replace />;
+  if (isAuthenticated) return <Redirect to={next} replace />;
 
   return (
     <AuthLayout titulo="Entrar" descricao="Acesse seus roteiros">
@@ -77,7 +79,7 @@ export default function Login() {
           </Button>
           <div className="text-sm text-center text-muted-foreground">
             Não tem uma conta?{" "}
-            <Link href="/register" className="text-primary underline underline-offset-4">
+            <Link href={`/register?next=${encodeURIComponent(next)}`} className="text-primary underline underline-offset-4">
               Cadastre-se
             </Link>
           </div>

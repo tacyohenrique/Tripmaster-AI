@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getQueryKey } from "@trpc/react-query";
 import { httpBatchLink, TRPCClientError } from "@trpc/client";
+import { toast } from "sonner";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import { trpc } from "@/lib/trpc";
@@ -18,7 +19,8 @@ function conferirSessao(error: unknown) {
     error.data?.code === "UNAUTHORIZED" &&
     !error.data.path?.startsWith("auth.")
   ) {
-    void queryClient.invalidateQueries({ queryKey: getQueryKey(trpc.auth.me) });
+    toast.error("Sua sessão expirou. Entre de novo para continuar.", { id: "sessao-expirada" });
+    queryClient.setQueryData(getQueryKey(trpc.auth.me, undefined, "query"), null);
   }
 }
 

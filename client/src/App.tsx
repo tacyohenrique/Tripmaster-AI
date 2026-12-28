@@ -1,8 +1,8 @@
-import { lazy, Suspense, type ComponentType } from "react";
+import { useEffect, lazy, Suspense, type ComponentType } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Redirect, Route, Switch } from "wouter";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import { Spinner } from "@/components/ui/spinner";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -23,10 +23,11 @@ const Carregando = () => (
 
 function PrivateRoute({ component: Component }: { component: ComponentType }) {
   const { isAuthenticated, isLoading } = useAuth();
+  const [path] = useLocation();
 
   // Sem esta espera, recarregar a página levaria ao login
   if (isLoading) return <Carregando />;
-  if (!isAuthenticated) return <Redirect to="/login" replace />;
+  if (!isAuthenticated) return <Redirect to={`/login?next=${encodeURIComponent(path)}`} replace />;
   return (
     <Suspense fallback={<Carregando />}>
       <Component />
@@ -34,7 +35,21 @@ function PrivateRoute({ component: Component }: { component: ComponentType }) {
   );
 }
 
+const titulos: Record<string, string> = {
+  "/": "Planeje sua viagem",
+  "/login": "Entrar",
+  "/register": "Criar conta",
+  "/planner": "Planejador",
+  "/recover-password": "Recuperar senha",
+  "/reset-password": "Nova senha",
+};
+
 function Router() {
+  const [path] = useLocation();
+  useEffect(() => {
+    const title = titulos[path] ?? (path.startsWith("/planner/") ? "Roteiro" : "Página não encontrada");
+    document.title = `${title} · TripMaster AI`;
+  }, [path]);
   return (
     <Switch>
       <Route path={"/"} component={Home} />

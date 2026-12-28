@@ -5,7 +5,10 @@ import path from "node:path";
 export function serveStatic(app: Express) {
   const pasta = path.resolve(import.meta.dirname, "public");
   // Falha ao iniciar, e não no primeiro acesso, se faltar o pnpm build
-  const pagina = fs.readFileSync(path.join(pasta, "index.html"), "utf-8");
+  const html = fs.readFileSync(path.join(pasta, "index.html"), "utf-8");
+  const publicUrl = process.env.APP_PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
+  const preview = publicUrl ? new URL("/tripmaster-preview.png", publicUrl).href : "/tripmaster-preview.png";
+  const pagina = html.replace('content="/tripmaster-preview.png"', `content="${preview}"`);
 
   // O nome destes arquivos muda a cada versão, então o navegador pode guardá-los
   app.use(
